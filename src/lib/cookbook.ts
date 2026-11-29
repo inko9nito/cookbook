@@ -31,9 +31,12 @@ export const Cookbook = z.object({
    * plate filled automatically (issue #80)
    */
   coverRecipeIds: z.array(z.union([id, z.literal('')])).max(3).optional(),
-  /** the recipes in no section ("Uncategorized"), in order */
+  /**
+   * the recipes in no section ("Uncategorized"), in order. A recipe in a section isn't Uncategorized (issue #171): older
+   * copies (and Prepear's) can still list it here, so read it through `uncategorizedIds()`; `tidy()` drops it on saving.
+   */
   recipeIds,
-  /** in order. A recipe can be in several sections, and in a section and Uncategorized too, as in Prepear. */
+  /** in order. A recipe can be in several sections. */
   sections: z.array(Section).max(100),
   /** the card's colour, when it was chosen in the cookbook's ⋯ menu; otherwise one picked at random from its id */
   color: z.enum(BOOK_COLORS).optional(),
@@ -57,8 +60,23 @@ export const emptyCookbook = (name: string, newId: () => string): Cookbook => ({
   createdAt: new Date().toISOString(),
 });
 
+/** The recipes in one of the cookbook's sections. */
+const sectioned = (c: Pick<Cookbook, 'sections'>) => new Set(c.sections.flatMap((s) => s.recipeIds));
+
+/** The cookbook's Uncategorized recipes, in order: the ones in none of its sections (issue #171). */
+export const uncategorizedIds = (c: Pick<Cookbook, 'recipeIds' | 'sections'>): string[] => {
+  const inSection = sectioned(c);
+  return [...new Set(c.recipeIds)].filter((id) => !inSection.has(id));
+};
+
+/** The cookbook as it's kept: a recipe that's in a section isn't in Uncategorized too (issue #171). */
+export const tidy = (c: Cookbook): Cookbook => {
+  const recipeIds = uncategorizedIds(c);
+  return recipeIds.length === c.recipeIds.length ? c : { ...c, recipeIds };
+};
+
 /** Every recipe in a cookbook, each once: Uncategorized first, then the sections in order. */
-export const cookbookRecipeIds = (c: Cookbook): string[] => [...new Set([...c.recipeIds, ...c.sections.flatMap((s) => s.recipeIds)])];
+export const cookbookRecipeIds = (c: Cookbook): string[] => [...new Set([...uncategorizedIds(c), ...c.sections.flatMap((s) => s.recipeIds)])];
 
 /** The ids that still name a recipe (one deleted since is left out), in order. */
 export const existing = (ids: string[], byId: Map<string, Recipe>): Recipe[] => ids.flatMap((i) => (byId.has(i) ? [byId.get(i)!] : []));
@@ -155,14 +173,19 @@ export function platePhotos(c: Cookbook, byId: Map<string, Recipe>): string[] {
 }
 
 export const recipeIdsOf = (c: Cookbook, sectionId: string | null): string[] =>
-  sectionId === null ? c.recipeIds : (c.sections.find((s) => s.id === sectionId)?.recipeIds ?? []);
+  sectionId === null ? uncategorizedIds(c) : (c.sections.find((s) => s.id === sectionId)?.recipeIds ?? []);
 
-/** The cookbook with a place's recipe ids replaced. */
+/**
+ * The cookbook with a place's recipe ids replaced. Uncategorized and the sections don't share recipes (issue #171): one
+ * put in a section leaves Uncategorized, and one put in Uncategorized leaves the sections.
+ */
 export const withRecipeIds = (c: Cookbook, sectionId: string | null, ids: string[]): Cookbook => {
   const unique = [...new Set(ids)];
-  return sectionId === null
-    ? { ...c, recipeIds: unique }
-    : { ...c, sections: c.sections.map((s) => (s.id === sectionId ? { ...s, recipeIds: unique } : s)) };
+  if (sectionId === null) {
+    const now = new Set(unique);
+    return { ...c, recipeIds: unique, sections: c.sections.map((s) => (s.recipeIds.some((id) => now.has(id)) ? { ...s, recipeIds: s.recipeIds.filter((id) => !now.has(id)) } : s)) };
+  }
+  return tidy({ ...c, sections: c.sections.map((s) => (s.id === sectionId ? { ...s, recipeIds: unique } : s)) });
 };
 
 /** Is the recipe in that place? */
@@ -222,7 +245,7 @@ export type RecipePlace = { key: string; cookbook: Cookbook; sectionId: string |
 /** Every place the recipe is in: cookbooks A–Z, and in each its Uncategorized first, then its sections in order. */
 export function placesOfRecipe(cookbooks: Cookbook[], recipeId: string): RecipePlace[] {
   return [...cookbooks].sort(byName).flatMap((c) => [
-    ...(c.recipeIds.includes(recipeId) ? [{ key: c.id, cookbook: c, sectionId: null, label: c.name, href: `/cookbook/${c.id}/` }] : []),
+    ...(uncategorizedIds(c).includes(recipeId) ? [{ key: c.id, cookbook: c, sectionId: null, label: c.name, href: `/cookbook/${c.id}/` }] : []),
     ...c.sections
       .filter((s) => s.recipeIds.includes(recipeId))
       .map((s) => ({ key: `${c.id}:${s.id}`, cookbook: c, sectionId: s.id, label: `${c.name} · ${s.name}`, href: `/cookbook/${c.id}/section/${s.id}/` })),
@@ -241,7 +264,7 @@ export type OrganizeRow = { kind: 'heading'; key: string; sectionId: string | nu
 
 export const organizeRows = (c: Cookbook): OrganizeRow[] => [
   { kind: 'heading', key: 'h:', sectionId: null },
-  ...c.recipeIds.map((r) => ({ kind: 'recipe' as const, key: `:${r}`, recipeId: r })),
+  ...uncategorizedIds(c).map((r) => ({ kind: 'recipe' as const, key: `:${r}`, recipeId: r })),
   ...c.sections.flatMap((s) => [
     { kind: 'heading' as const, key: `h:${s.id}`, sectionId: s.id },
     ...s.recipeIds.map((r) => ({ kind: 'recipe' as const, key: `${s.id}:${r}`, recipeId: r })),
@@ -266,5 +289,6 @@ export function fromOrganizeRows(c: Cookbook, rows: OrganizeRow[]): Cookbook {
     const s = c.sections.find((x) => x.id === sid);
     return s ? [{ ...s, recipeIds: [...new Set(places.get(sid))] }] : [];
   });
-  return { ...c, recipeIds: [...new Set(places.get(null))], sections };
+  // a recipe that's still in a section after the drag isn't Uncategorized too (issue #171)
+  return tidy({ ...c, recipeIds: [...new Set(places.get(null))], sections });
 }

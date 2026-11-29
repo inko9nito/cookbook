@@ -238,7 +238,8 @@ export const demoCookbooks = (): Cookbook[] => [
     id: 'k3',
     name: 'Everything else',
     coverRecipeId: '4',
-    recipeIds: ['1', '6'],
+    // '5' is in Other too, as Prepear's export can have a recipe: it's Other's, not Uncategorized (issue #171)
+    recipeIds: ['1', '5', '6'],
     sections: [
       { id: 'k3-meat', name: 'Meat', coverRecipeId: null, recipeIds: ['2', '4', '3'] },
       { id: 'k3-other', name: 'Other', coverRecipeId: null, recipeIds: ['5'] },

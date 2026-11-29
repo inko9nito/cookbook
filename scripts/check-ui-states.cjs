@@ -269,6 +269,13 @@ async function swipeLeft(ctx, page, locator) {
   // issue #169: notifications allowed, as on the user's phone, so a timer doesn't stop to ask (169a–d check the asking).
   // Headless Chromium says "denied" even when granted, so the page is told "granted"
   await ctx.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted', configurable: true }));
+  // The Planner's steps (and the demo's plans, around today) count on tomorrow and the day after being in this week, and
+  // the time of day being clear of midnight: on a Saturday or Sunday they weren't, and 9 steps failed. So the page's
+  // clock starts at noon on this week's Wednesday and runs on from there (timers and animations as usual).
+  const wednesday = new Date();
+  wednesday.setDate(wednesday.getDate() - ((wednesday.getDay() + 6) % 7) + 2);
+  wednesday.setHours(12, 0, 0, 0);
+  await ctx.clock.install({ time: wednesday });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

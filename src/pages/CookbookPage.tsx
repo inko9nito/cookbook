@@ -16,7 +16,7 @@ import EditCoverPopup from '../components/EditCoverPopup';
 import { CookbookPlates } from '../components/ui/CookbookTile';
 import OrganizePopup from '../components/OrganizePopup';
 import { useCookbooks, useStore } from '../data/store';
-import { changeNote, colorOf, platePhotos, cookbookRecipeIds, coversOf, existing, recipeIdsOf, withRecipeIds, type BookColor, type Cookbook } from '../lib/cookbook';
+import { changeNote, colorOf, platePhotos, cookbookRecipeIds, coversOf, existing, recipeIdsOf, uncategorizedIds, withRecipeIds, type BookColor, type Cookbook } from '../lib/cookbook';
 import { CookbookSort, newId, SORT_LABELS, sortRecipes, type Recipe } from '../lib/recipe';
 import { searchByTitle, searchWords } from '../lib/search';
 import CookingFab from '../components/CookingFab';
@@ -68,7 +68,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   const section =
     book && sectionId
       ? uncategorized
-        ? { id: UNCATEGORIZED, name: 'Uncategorized', coverRecipeId: null, recipeIds: book.recipeIds }
+        ? { id: UNCATEGORIZED, name: 'Uncategorized', coverRecipeId: null, recipeIds: uncategorizedIds(book) }
         : book.sections.find((s) => s.id === sectionId)
       : undefined;
   const byId = new Map(recipes.map((r) => [r.id, r]));
@@ -165,7 +165,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   // where else in this cookbook a recipe is, for Add Recipes ("In Meat", "Uncategorized")
   const elsewhere = (r: Recipe) => {
     const places = [
-      ...(placeId !== null && book.recipeIds.includes(r.id) ? ['Uncategorized'] : []),
+      ...(placeId !== null && uncategorizedIds(book).includes(r.id) ? ['Uncategorized'] : []),
       ...book.sections.filter((s) => s.id !== placeId && s.recipeIds.includes(r.id)).map((s) => s.name),
     ];
     return places.length ? places.map((p) => (p === 'Uncategorized' ? p : `In ${p}`)).join(' · ') : undefined;
@@ -193,12 +193,15 @@ export default function CookbookPage({ f7route, f7router }: Props) {
 
   const remove = () => {
     if (section) {
-      const moving = section.recipeIds.filter((id) => byId.has(id) && !book.recipeIds.includes(id)).length;
+      // the recipes in no other section go to Uncategorized (the rest stay where they also are)
+      const others = book.sections.filter((s) => s.id !== section.id);
+      const has = section.recipeIds.filter((id) => byId.has(id));
+      const moving = has.filter((id) => !others.some((s) => s.recipeIds.includes(id))).length;
       f7.dialog.confirm(
-        moving ? `Its ${count(moving, 'recipe')} move to Uncategorized.` : 'It has no recipes.',
+        moving ? `Its ${count(moving, 'recipe')} move to Uncategorized.` : has.length ? 'Its recipes stay in their other sections.' : 'It has no recipes.',
         `Delete “${section.name}”?`,
         () => {
-          save({ ...book, recipeIds: [...new Set([...book.recipeIds, ...section.recipeIds])], sections: book.sections.filter((s) => s.id !== section.id) });
+          save({ ...book, recipeIds: [...new Set([...book.recipeIds, ...section.recipeIds])], sections: others });
           f7router?.back();
           say(`Deleted “${section.name}”`);
         },
@@ -327,7 +330,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
       {!searching &&
         !section &&
         book.sections.length > 0 &&
-        [...book.sections, ...(here.length ? [{ id: UNCATEGORIZED, name: 'Uncategorized', recipeIds: book.recipeIds }] : [])].map((s) => {
+        [...book.sections, ...(here.length ? [{ id: UNCATEGORIZED, name: 'Uncategorized', recipeIds: uncategorizedIds(book) }] : [])].map((s) => {
           const inShelf = sorted(s.recipeIds);
           const href = `/cookbook/${book.id}/section/${s.id}/`;
           return (

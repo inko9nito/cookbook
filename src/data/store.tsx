@@ -10,7 +10,7 @@ import { del, get, set } from 'idb-keyval';
 import { ApiError, backend, demoSlow, isDemo } from './api';
 import { useAuth } from './auth';
 import { Settings, type CookbookSort, type Recipe, type SortKey } from '../lib/recipe';
-import type { Cookbook } from '../lib/cookbook';
+import { tidy, type Cookbook } from '../lib/cookbook';
 import type { Planned } from '../lib/planner';
 import type { GroceryItem } from '../lib/groceries';
 import { isNamed, nameOf, namesMap, type GroceryName } from '../lib/grocery-names';
@@ -249,10 +249,11 @@ export function useCookbooks() {
     loading: query.isPending && enabled,
     loadError: !query.data && query.error instanceof Error ? query.error.message : null,
     reload: () => query.refetch(),
-    saveCookbook: (c: Cookbook) => save.mutate(c),
+    // issue #171: a recipe in a section is kept out of Uncategorized, so an older copy is put right when it's next saved
+    saveCookbook: (c: Cookbook) => save.mutate(tidy(c)),
     /** for the Prepear import: waits for the server, and throws if it refuses */
     saveCookbookNow: async (c: Cookbook) => {
-      const saved = await backend.saveCookbook(c);
+      const saved = await backend.saveCookbook(tidy(c));
       qc.setQueryData<Cookbook[]>(COOKBOOKS, (list = []) => upsert(list, saved));
       return saved;
     },

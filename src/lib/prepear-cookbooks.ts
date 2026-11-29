@@ -5,7 +5,7 @@
 // position }], uncategorizedRecipes: [ids] } }. Its recipe ids are Prepear's, either my edited copy's or the
 // original's; the imported recipes keep both in `prepearIds`, which is how they're found here.
 
-import type { Cookbook } from './cookbook';
+import { tidy, type Cookbook } from './cookbook';
 import type { Recipe } from './recipe';
 import { plainText, sentenceCase, uuidTime, type PrepearExport } from './prepear';
 
@@ -63,7 +63,8 @@ export function planPrepearCookbooks(exp: PrepearExport, recipes: Recipe[], exis
         coverRecipeId: (s?.coverRecipeId && here.get(s.coverRecipeId)) || null,
         recipeIds: find(ids(s?.recipes)),
       }));
-    cookbooks.push({
+    // issue #171: Prepear can list a recipe in a section as Uncategorized too; here it's only in the section
+    cookbooks.push(tidy({
       id: newId(),
       name,
       coverRecipeId: (c.coverRecipeId && here.get(c.coverRecipeId)) || null,
@@ -71,7 +72,7 @@ export function planPrepearCookbooks(exp: PrepearExport, recipes: Recipe[], exis
       sections,
       prepearId,
       createdAt: uuidTime(prepearId) ?? exp.exportedAt,
-    });
+    }));
   }
   return { cookbooks, alreadyHere, missingRecipes: missing.size };
 }

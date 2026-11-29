@@ -269,6 +269,13 @@ async function swipeLeft(ctx, page, locator) {
   // issue #169: notifications allowed, as on the user's phone, so a timer doesn't stop to ask (169a–d check the asking).
   // Headless Chromium says "denied" even when granted, so the page is told "granted"
   await ctx.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'granted', configurable: true }));
+  // The Planner's steps (and the demo's plans, around today) count on tomorrow and the day after being in this week, and
+  // the time of day being clear of midnight: on a Saturday or Sunday they weren't, and 9 steps failed. So the page's
+  // clock starts at noon on this week's Wednesday and runs on from there (timers and animations as usual).
+  const wednesday = new Date();
+  wednesday.setDate(wednesday.getDate() - ((wednesday.getDay() + 6) % 7) + 2);
+  wednesday.setHours(12, 0, 0, 0);
+  await ctx.clock.install({ time: wednesday });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -2352,8 +2359,8 @@ async function swipeLeft(ctx, page, locator) {
     const headings = await page.locator('.popup.modal-in .ck-organize-heading .item-title').allTextContents();
     if (headings.join(',') !== 'Uncategorized,Meat,Other') throw new Error(`Organize's headings are ${JSON.stringify(headings)}`);
     const rows = await page.locator('.popup.modal-in .ck-organize-list li:not(.ck-organize-heading)').count();
-    // Uncategorized 2, Meat 4 (Corn pudding is in both), Other 1
-    if (rows !== 7) throw new Error(`Organize lists ${rows} recipe rows, expected 7`);
+    // Uncategorized 1 (issue #171: Corn pudding left it for Meat; Mustard Dill, kept there too, is Other's), Meat 4, Other 1
+    if (rows !== 6) throw new Error(`Organize lists ${rows} recipe rows, expected 6`);
   });
   await step('26g2-organize-removed', async () => {
     // swipe a recipe out of Meat, then Done
@@ -2369,8 +2376,16 @@ async function swipeLeft(ctx, page, locator) {
     const now = await cards();
     if (now.includes('Pulled Beef with Parsnip Purée') || now.length !== 3) throw new Error(`after taking it out, the section shows ${JSON.stringify(now)}`);
   });
-  await step('26h-new-section', async () => {
+  // issue #171: a recipe put in a section isn't Uncategorized any more (Corn pudding, added to Meat in 26e), nor is one a
+  // cookbook still lists as Uncategorized while it's in a section (the demo's Mustard Dill, as Prepear's export has them)
+  await step('171a-uncategorized-without-sectioned', async () => {
     await page.locator('.view.tab-active .page-current > .navbar .link.back').tap(); await page.waitForTimeout(900);
+    const unc = await page.locator(`${CUR} .ck-shelf`, { hasText: 'Uncategorized' }).locator('.ck-card-title').allTextContents();
+    if (unc.join(',') !== 'Tahini Sauce') throw new Error(`the Uncategorized shelf shows ${JSON.stringify(unc)}`);
+    const count = await page.locator(`${CUR} .ck-shelf`, { hasText: 'Uncategorized' }).locator('.ck-shelf-count').textContent();
+    if (count.trim() !== '1') throw new Error(`the Uncategorized shelf counts "${count}"`);
+  });
+  await step('26h-new-section', async () => {
     await page.locator('.view.tab-active .page-current > .navbar a[aria-label="More actions"]').tap(); await page.waitForTimeout(700);
     await page.locator(MENU_ROW, { hasText: 'Add Section' }).tap(); await page.waitForTimeout(600);
     await prompt('Fish');
@@ -2387,14 +2402,15 @@ async function swipeLeft(ctx, page, locator) {
     const rows = await page.locator('.popup.modal-in .ck-addto-list li .item-title').evaluateAll((ts) => ts.map((t) => [...t.childNodes].filter((n) => !n.classList?.contains('item-footer')).map((n) => n.textContent).join('').trim()));
     if (rows.join(',') !== 'Dressings and sauces,Everything else,Uncategorized,Meat,Other,Fish,Grilling') throw new Error(`Add to Cookbook lists ${JSON.stringify(rows)}`);
     const checked = await page.evaluate(() => [...document.querySelectorAll('.popup.modal-in .ck-addto-list li')].filter((li) => li.querySelector(':scope > label input:checked')).map((li) => li.querySelector('.item-title').textContent));
-    if (checked.join(',') !== 'Uncategorized,Meat') throw new Error(`Corn pudding is ticked in ${JSON.stringify(checked)}`);
+    // issue #171: in Meat, so not Uncategorized
+    if (checked.join(',') !== 'Meat') throw new Error(`Corn pudding is ticked in ${JSON.stringify(checked)}`);
     // #83: a cookbook with sections is a closed accordion row; closed, it says where the recipe is
     const book = page.locator('.popup.modal-in .ck-addto-list li.ck-addto-book', { hasText: 'Everything else' });
     if (!(await book.evaluate((li) => li.classList.contains('accordion-item') && !li.classList.contains('accordion-item-opened')))) throw new Error('Everything else doesn’t start as a closed accordion row');
     const folded = await page.locator('.popup.modal-in .ck-addto-list .accordion-item-content').evaluateAll((cs) => cs.every((c) => c.getBoundingClientRect().height === 0));
     if (!folded) throw new Error('sections show before their cookbook is opened');
     const where = (await book.locator('.item-footer').first().textContent()).trim();
-    if (where !== 'In Uncategorized, Meat') throw new Error(`the closed cookbook reads "${where}"`);
+    if (where !== 'In Meat') throw new Error(`the closed cookbook reads "${where}"`);
   });
   await step('26i0-add-to-cookbook-opened', async () => {
     const book = page.locator('.popup.modal-in .ck-addto-list li.ck-addto-book', { hasText: 'Everything else' });
@@ -2460,8 +2476,8 @@ async function swipeLeft(ctx, page, locator) {
     const labels = (await page.locator(`${CUR} .ck-belongs .chip:not(.ck-book-chip):not(.ck-plan-chip)`).allTextContents()).join(',');
     if (labels !== 'Side,Dessert,Holiday') throw new Error(`the labels are ${labels}`);
     const books = (await page.locator(`${CUR} .ck-book-chip`).allTextContents()).join(',');
-    if (books !== 'Everything else,Everything else · Meat,Grilling') throw new Error(`the cookbook chips are ${books}`);
-    if ((await page.locator(`${CUR} .ck-book-chip[class*="ck-tint-"]`).count()) !== 3) throw new Error('the cookbook chips have no colour');
+    if (books !== 'Everything else · Meat,Grilling') throw new Error(`the cookbook chips are ${books}`);
+    if ((await page.locator(`${CUR} .ck-book-chip[class*="ck-tint-"]`).count()) !== 2) throw new Error('the cookbook chips have no colour');
     const source = await page.locator(`${CUR} .ck-source`).textContent();
     if (source.trim() !== 'My recipe') throw new Error(`the source reads "${source}"`);
   });

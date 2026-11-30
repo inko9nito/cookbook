@@ -236,6 +236,8 @@ export function useStore() {
     saveRecipe: (r: Recipe) => save.mutate(r),
     deleteRecipe: (id: string) => remove.mutate(id),
     settings,
+    /** the settings have come (from the server or the kept cache), so a remembered filter is known (issue #175) */
+    settingsReady: settingsQuery.data !== undefined,
     sort: settings.sort,
     setSort: (sort: SortKey) => changeSettings.mutate({ sort }),
     setFilter: (filterTags: string[], filterMode = settings.filterMode) => changeSettings.mutate({ filterTags, filterMode }),

@@ -5,8 +5,9 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { JobRequest, ReadRecipe, type LinkReading, type PageRequest } from '../../src/lib/read-recipe';
-import { LinkError, fetchPage, fetchPhoto, isBotCheck, isPublicUrl, readPage, siteOf } from './web-recipe';
+import { JobRequest, NO_RECIPE, ReadRecipe, type LinkPage, type LinkReading, type PageRequest } from '../../src/lib/read-recipe';
+import { isVideoLink } from '../../src/lib/recipe';
+import { LinkError, addressFacts, fetchPage, fetchPhoto, isBotCheck, isPublicUrl, pageFacts, readPage } from './web-recipe';
 
 /** The model, unless the site sets READ_RECIPE_MODEL (e.g. if the gateway doesn't offer this one). */
 export const DEFAULT_MODEL = 'claude-opus-5-5';
@@ -137,7 +138,7 @@ export type Jobs = {
 export type JobStatus =
   | { status: 'reading' }
   /** a page's reading (issue #15) also hands back the page's address and photo */
-  | { status: 'done'; recipe: ReadRecipe; url?: string; photo?: string }
+  | { status: 'done'; recipe: ReadRecipe; url?: string; photo?: string; page?: LinkPage }
   | { status: 'failed'; code: number; error: string };
 
 /** A reading that hasn't finished after this long has stopped (the background function died). */
@@ -164,7 +165,10 @@ export async function runJob(jobs: Jobs, id: string, read: (req: JobRequest) => 
   try {
     const req = JobRequest.parse(kept);
     const recipe = await read(req);
-    result = 'page' in req ? { status: 'done', recipe, url: req.page.url, ...(req.page.photo ? { photo: req.page.photo } : {}) } : { status: 'done', recipe };
+    result =
+      'page' in req
+        ? { status: 'done', recipe, url: req.page.url, ...(req.page.photo ? { photo: req.page.photo } : {}), ...(req.page.info ? { page: req.page.info } : {}) }
+        : { status: 'done', recipe };
   } catch (e) {
     const failure = e instanceof ReadError ? e : readFailure(e, !!page);
     result = { status: 'failed', code: failure.status, error: failure.message };
@@ -194,25 +198,32 @@ const MIN_PAGE_TEXT = 300;
 
 /**
  * Open the page at a link. A page with a recipe in it for search engines (schema.org JSON-LD, most recipe sites) is
- * read at once, without Claude: `{ done }`. Any other page comes back as its text for Claude to read as a job:
- * `{ page }`. Either way with the page's photo when it has one. Throws a ReadError with a message for the person.
+ * read at once, without Claude: `{ done }`. Any other page with enough text comes back as its text for Claude to read as
+ * a job: `{ page }`. Either way with the page's photo when it has one. Issue #153: a page the app can't read a recipe
+ * from (a video, too little text, a site that refuses or a bot check) is `{ done }` with no recipe and the page's name
+ * (`page`), to keep as a bookmark. Throws a ReadError with a message for the person only for a link that goes nowhere
+ * (not a web address, a page that doesn't exist, a site that can't be reached).
  */
 export async function readLink(link: string, fetchImpl: typeof fetch = fetch): Promise<{ done: LinkReading } | { page: PageRequest }> {
   if (!isPublicUrl(link)) throw new ReadError(400, 'That isn’t a link to a web page.');
+  let fetched: { html: string; url: string };
   try {
-    const { html, url } = await fetchPage(link, fetchImpl);
-    const found = readPage(html, url);
-    if (found.kind === 'text' && isBotCheck(html)) {
-      throw new ReadError(502, `${siteOf(url) || 'That site'} wouldn’t let the app read the page. Take screenshots of the recipe and use From photos or screenshots instead.`);
-    }
-    const photo = (await fetchPhoto(found.photoUrl, url, fetchImpl)) ?? undefined;
-    if (found.kind === 'recipe') return { done: { url, recipe: found.recipe, ...(photo ? { photo } : {}) } };
-    if (found.text.split('\n').slice(3).join('\n').length < MIN_PAGE_TEXT) {
-      throw new ReadError(422, 'The app couldn’t see a recipe on that page. Take screenshots of the recipe and use From photos or screenshots instead.');
-    }
-    return { page: { page: { url, text: found.text, ...(photo ? { photo } : {}) } } };
+    fetched = await fetchPage(link, fetchImpl);
   } catch (e) {
+    if (e instanceof LinkError && e.bookmark) return { done: { url: link, recipe: NO_RECIPE, page: addressFacts(link) } };
     if (e instanceof LinkError) throw new ReadError(e.status, e.message);
     throw e;
   }
+  const { html, url } = fetched;
+  const found = readPage(html, url);
+  if (found.kind === 'text' && isBotCheck(html)) return { done: { url, recipe: NO_RECIPE, page: addressFacts(url) } };
+  const photo = (await fetchPhoto(found.photoUrl, url, fetchImpl)) ?? undefined;
+  const withPhoto = photo ? { photo } : {};
+  if (found.kind === 'recipe') return { done: { url, recipe: found.recipe, ...withPhoto } };
+  const info = pageFacts(html, url);
+  // a video (its recipe, if any, is in the description: a later step of #153), or a page with nothing to read
+  if (isVideoLink(url) || found.text.split('\n').slice(3).join('\n').length < MIN_PAGE_TEXT) {
+    return { done: { url, recipe: NO_RECIPE, ...withPhoto, page: info } };
+  }
+  return { page: { page: { url, text: found.text, ...withPhoto, info } } };
 }

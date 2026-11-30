@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Page, Navbar, NavTitle, NavRight, Subnavbar, Link, Searchbar,
   Block, BlockFooter, Chip, Button,
@@ -23,7 +23,7 @@ const label = (t: string) => t[0].toUpperCase() + t.slice(1);
 type Props = { f7router?: { navigate: (url: string, options?: { props?: Record<string, unknown> }) => void } };
 
 export default function RecipesPage({ f7router }: Props) {
-  const { recipes, loading, loadError, reload, sort, setSort, settings, setFilter } = useStore();
+  const { recipes, loading, loadError, reload, sort, setSort, settings, settingsReady, setFilter } = useStore();
   const [sortOpen, setSortOpen] = useState(false);
   // issue #17: + asks how: from a link (#15), from photos or screenshots (picked here, read in the editor), or type it in
   const [newOpen, setNewOpen] = useState(false);
@@ -44,6 +44,20 @@ export default function RecipesPage({ f7router }: Props) {
   // the remembered filter, minus tags no recipe has any more
   const tags = settings.filterTags.filter((t) => used.has(t));
   const matchAny = settings.filterMode === 'any';
+  // issue #175: the picked chips come first, right after All, so a filter left on is in sight (one off to the right of
+  // the row hid new recipes, which have no tags). The order is set when the page shows (opening it, coming back to it),
+  // never on a tap, so a chip doesn't move under the finger.
+  const picked = useRef(tags);
+  picked.current = tags;
+  const [front, setFront] = useState<string[]>([]);
+  const putPickedFirst = () => setFront(picked.current);
+  // and once the recipes and the remembered filter have come (the page shows before them)
+  useEffect(() => {
+    if (settingsReady && !loading) putPickedFirst();
+  }, [settingsReady, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chips = [...allTags.filter((t) => front.includes(t)), ...allTags.filter((t) => !front.includes(t))];
+  // the filter named in the count: "Phase 1", "Phase 1 or Gundry" (any tag), "Phase 1 and Gundry" (all tags), "3 tags"
+  const filterName = tags.length > 2 ? `${tags.length} tags${matchAny ? ' (any)' : ''}` : tags.map(label).join(matchAny ? ' or ' : ' and ');
 
   const shown = sortRecipes(
     recipes.filter((r) => !tags.length || (matchAny ? tags.some((t) => r.tags.includes(t)) : tags.every((t) => r.tags.includes(t)))),
@@ -65,6 +79,8 @@ export default function RecipesPage({ f7router }: Props) {
       hideNavbarOnScroll
       withSubnavbar={!empty}
       onPageInit={onPageInit}
+      onPageBeforeIn={putPickedFirst}
+      onPageTabShow={putPickedFirst}
       onPageAfterIn={showTabbar}
     >
       {/* issue #85: back to tucked-away cook mode; part of the page, so it slides with it */}
@@ -105,7 +121,7 @@ export default function RecipesPage({ f7router }: Props) {
                 ) : (
                   <>
                     <Chip text="All" className={`ck-chip ${tags.length === 0 ? 'ck-chip-on' : ''}`} onClick={() => setFilter([])} />
-                    {allTags.map((t) => (
+                    {chips.map((t) => (
                       <Chip key={t} text={label(t)} className={`ck-chip ${tags.includes(t) ? 'ck-chip-on' : ''}`} onClick={() => toggleTag(t)} />
                     ))}
                   </>
@@ -135,8 +151,10 @@ export default function RecipesPage({ f7router }: Props) {
             <CountSkeleton />
           ) : (
             <span className="ck-note">
-              {words.length ? `${found.length} of ${shown.length}` : shown.length} {shown.length === 1 ? 'recipe' : 'recipes'} · {SORT_LABELS[sort]}
-              {tags.length > 1 && (matchAny ? ' · any tag' : ' · all tags')}
+              {/* "6 recipes", or with a search or a filter how many of all of them show ("15 of 82 recipes"), the
+                  filter named (issue #175) */}
+              {words.length || tags.length ? `${found.length} of ${recipes.length}` : recipes.length} {recipes.length === 1 ? 'recipe' : 'recipes'}
+              {tags.length > 0 && ` · ${filterName}`} · {SORT_LABELS[sort]}
             </span>
           )}
         </Block>

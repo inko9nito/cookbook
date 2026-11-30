@@ -494,9 +494,38 @@ async function swipeLeft(ctx, page, locator) {
     await page.waitForTimeout(1200);
     const on = await page.locator('.ck-chip.ck-chip-on').allTextContents();
     if (on.join(',') !== 'Dinner,Quick') throw new Error(`after reopening, the picked chips are ${on.join(',') || 'none'}`);
-    const note = await page.locator('.view.tab-active .page-current .ck-count').textContent();
-    if (!note.includes('any tag')) throw new Error(`count line doesn't say "any tag": ${note}`);
+    // issue #175: a filter left on is in sight: its chips come first (right after All), and the count names it, out of
+    // all the recipes
+    const order = await page.locator('.view.tab-active .page-current .ck-chip').allTextContents();
+    if (order.slice(0, 3).join(',') !== 'All,Dinner,Quick') throw new Error(`the picked chips aren't first: ${order.join(',')}`);
+    const note = (await page.locator('.view.tab-active .page-current .ck-count').textContent()).trim();
+    if (note !== '4 of 6 recipes · Dinner or Quick · Newest first') throw new Error(`the count reads "${note}"`);
   });
+  // issue #175: tapping a chip never moves the chips (one would slide out from under the finger); and a new recipe the
+  // filter hides says so only by the count, but its "Added" toast opens it
+  await step('02d-new-recipe-hidden-by-filter', async () => {
+    const chips = () => page.locator('.view.tab-active .page-current .ck-chip').allTextContents();
+    const before = await chips();
+    await page.locator('.ck-chip', { hasText: 'Quick' }).first().tap(); await page.waitForTimeout(300);
+    if ((await chips()).join() !== before.join()) throw new Error(`a tap moved the chips: ${(await chips()).join(',')}`);
+    await page.locator('.ck-chip', { hasText: 'Quick' }).first().tap(); await page.waitForTimeout(300);
+    await page.locator('.view-main .navbar a[aria-label="New recipe"]').tap(); await page.waitForTimeout(600);
+    await page.locator(MENU_ROW, { hasText: 'Type it in' }).tap(); await page.waitForTimeout(900);
+    await page.locator('.view.tab-active .page-current input[placeholder="Name of recipe"]').fill('Hidden by the filter');
+    await page.locator('.view.tab-active .page-current .navbar a', { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
+    const note = (await page.locator('.view.tab-active .page-current .ck-count').textContent()).trim();
+    if (note !== '4 of 7 recipes · Dinner or Quick · Newest first') throw new Error(`after adding one, the count reads "${note}"`);
+    if (await page.locator('.view.tab-active .page-current .ck-card', { hasText: 'Hidden by the filter' }).count()) throw new Error('the filter shows an untagged recipe');
+    await expectToast('Added “Hidden by the filter”');
+    if (!(await page.locator('.toast.modal-in .ck-toast-chevron').count())) throw new Error('the toast has no chevron to say it opens the recipe');
+    await page.screenshot({ path: path.join(OUT, '02d-added-toast.png') });
+    await page.locator('.toast.modal-in').tap(); await page.waitForTimeout(1000);
+    const title = await page.locator('.view.tab-active .page-current').textContent();
+    if (!title.includes('Hidden by the filter') || !(await page.locator('.view.tab-active .page-current.ck-recipe-page').count())) throw new Error('tapping the toast didn’t open the recipe');
+    if (await page.locator('.toast.modal-in').count()) throw new Error('the toast stays after opening the recipe');
+  });
+  await page.goto(BASE); // the demo forgets the recipe just added (and the address is that recipe's page now)
+  await page.waitForTimeout(1200);
   await step('03-sort-sheet', async () => {
     await page.locator('.ck-chip', { hasText: 'All' }).first().tap();
     await page.locator('.view-main .navbar a[aria-label="Sort recipes"]').tap();
@@ -1249,12 +1278,71 @@ async function swipeLeft(ctx, page, locator) {
     await askLink(LINK);
     await page.waitForTimeout(1800);
     const text = await page.locator('.view.tab-active .page-current .ck-scan-text').textContent();
-    if (!/^Couldn’t read the recipe.*wouldn’t let the app read the page/.test(text)) throw new Error(`the editor says "${text}"`);
+    if (!/^Couldn’t read the recipe.*Couldn’t reach example\.com/.test(text)) throw new Error(`the editor says "${text}"`);
     if (!(await page.locator('.view.tab-active .page-current .ck-scan .button', { hasText: 'Try again' }).count())) throw new Error('no Try again');
     // issue #173: the link is kept as the Source link even though the page couldn't be read (it used to be left empty)
     const kept = await page.locator('.view.tab-active .page-current textarea[placeholder="https://"]').inputValue();
     if (kept !== LINK) throw new Error(`Source link holds "${kept}" after a failed read`);
   });
+
+  // issue #153: a link the app can't read a recipe from is kept as a bookmark: its name, site, link and photo filled in,
+  // a banner saying so; in the grid a link badge on its photo; on its page "Just a link for now" with Fill it in, the
+  // footer opening the page, and no Add to Grocery List. A video is one too (a play badge, Watch video); a site that
+  // refuses gives the name from the address, without a photo.
+  const editorField = (placeholder) => page.locator(`.view.tab-active .page-current [placeholder="${placeholder}"]`).first().inputValue();
+  const bookmarkFromLink = async (query, link, { title, source, photos, says }) => {
+    await page.goto(`${BASE}${query}`); await page.waitForTimeout(900);
+    await askLink(link);
+    await page.waitForTimeout(1800);
+    const text = await page.locator('.view.tab-active .page-current .ck-scan-text').textContent();
+    if (!text.startsWith('Saved as a link') || !text.includes(says)) throw new Error(`the editor says "${text}"`);
+    if ((await editorField('Name of recipe')) !== title) throw new Error(`the name is "${await editorField('Name of recipe')}"`);
+    if ((await editorField('Website or person')) !== source) throw new Error(`the source is "${await editorField('Website or person')}"`);
+    if ((await editorField('https://')) !== link) throw new Error(`the source link is "${await editorField('https://')}"`);
+    const thumbs = await page.locator('.view.tab-active .page-current .ck-thumb.ck-photo').count();
+    if (thumbs !== photos) throw new Error(`${thumbs} photos, expected ${photos}`);
+  };
+  const VIDEO = 'https://www.youtube.com/shorts/iZzdbANkLLI';
+  await step('12q-link-bookmark', () => bookmarkFromLink('?readbookmark', LINK, { title: 'Smoky black bean soup', source: 'Example Kitchen', photos: 1, says: 'No recipe found on this page' }));
+  await step('12q2-bookmark-in-grid', async () => {
+    await page.locator('.view.tab-active .page-current .navbar a', { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
+    const card = page.locator('#view-recipes .page-current .ck-card', { hasText: 'Smoky black bean soup' }).first();
+    if (!(await card.locator('.ck-card-badge[aria-label="Just a link"]').count())) throw new Error('the bookmark has no link badge');
+    if (await page.locator('#view-recipes .page-current .ck-card', { hasText: 'Middle Eastern' }).locator('.ck-card-badge').count()) throw new Error('a full recipe has a badge');
+    const badge = await card.locator('.ck-card-badge').boundingBox();
+    const photo = await card.locator('.ck-card-photo').boundingBox();
+    if (badge.x < photo.x || badge.y < photo.y || badge.x + badge.width > photo.x + photo.width) throw new Error('the badge isn’t on the photo');
+  });
+  await step('12q3-bookmark-page', async () => {
+    await page.locator('#view-recipes .page-current .ck-card', { hasText: 'Smoky black bean soup' }).first().tap(); await page.waitForTimeout(900);
+    const cur = '.view.tab-active .page-current';
+    const note = await page.locator(`${cur} .ck-bookmark-note`).textContent().catch(() => '');
+    if (!note.includes('Just a link for now.')) throw new Error(`no "Just a link for now": "${note}"`);
+    const headings = await page.locator(`${cur} .ck-sec h2`).allTextContents();
+    if (headings.includes('Ingredients') || headings.includes('Directions')) throw new Error(`a bookmark shows ${headings.join(', ')}`);
+    const cta = page.locator(`${cur} .ck-cta .ck-cta-button`);
+    if ((await cta.textContent()).trim() !== 'Open page' || (await cta.getAttribute('href')) !== LINK) throw new Error(`the footer says "${await cta.textContent()}"`);
+    await page.locator(`${cur} .navbar a[aria-label="More actions"]`).tap(); await page.waitForTimeout(500);
+    const rows = await page.locator(MENU_ROW).allTextContents();
+    if (rows.some((r) => /Grocery/.test(r))) throw new Error('a bookmark offers Add to Grocery List');
+    await closeMenu();
+  });
+  await step('12q4-bookmark-fill-it-in', async () => {
+    await page.locator('.view.tab-active .page-current .ck-bookmark-note .button').tap(); await page.waitForTimeout(500);
+    const rows = (await page.locator(MENU_ROW).allTextContents()).map((r) => r.trim());
+    if (rows.join('|') !== 'Try the page again|Type it in') throw new Error(`Fill it in offers ${rows.join(', ')}`);
+  });
+  await closeMenu().catch(() => {});
+  await step('12r-video-bookmark', async () => {
+    await bookmarkFromLink('', VIDEO, { title: 'Crispy tofu in 60 seconds', source: 'YouTube', photos: 1, says: 'Saved as a link to the video.' });
+    await page.locator('.view.tab-active .page-current .navbar a', { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
+    const card = page.locator('#view-recipes .page-current .ck-card', { hasText: 'Crispy tofu' }).first();
+    if (!(await card.locator('.ck-card-badge[aria-label="Link to a video"]').count())) throw new Error('the video has no play badge');
+    await card.tap(); await page.waitForTimeout(900);
+    const cta = (await page.locator('.view.tab-active .page-current .ck-cta .ck-cta-button').textContent()).trim();
+    if (cta !== 'Watch video') throw new Error(`a video's footer says "${cta}"`);
+  });
+  await step('12s-link-refused', () => bookmarkFromLink('?readrefused', LINK, { title: 'Weeknight chickpea curry', source: 'example.com', photos: 0, says: 'example.com wouldn’t let the app read the page, so it’s saved as a link.' }));
 
   await page.goto(BASE);
   await page.waitForTimeout(900);

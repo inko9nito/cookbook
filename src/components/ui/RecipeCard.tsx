@@ -1,6 +1,6 @@
 import { Link } from 'framework7-react';
-import { Star, ChefHat } from 'lucide-react';
-import { coverPhoto, type Recipe } from '../../lib/recipe';
+import { Star, ChefHat, Link2, Play } from 'lucide-react';
+import { coverPhoto, isBookmark, isVideoLink, type Recipe } from '../../lib/recipe';
 import { photoStyle } from './photo';
 
 /**
@@ -9,6 +9,9 @@ import { photoStyle } from './photo';
  * Shown two to a row on the Recipes screen. No shadow: the white card on the grey page is enough.
  */
 export default function RecipeCard({ recipe }: { recipe: Recipe }) {
+  // issue #153: a recipe that's only a link so far has a small badge on its photo: a link, or play for a video
+  const video = isVideoLink(recipe.sourceUrl);
+  const badge = isBookmark(recipe) ? (video ? Play : Link2) : null;
   return (
     <Link href={`/recipe/${recipe.id}/`} noLinkClass className="ck-card">
       {coverPhoto(recipe) ? (
@@ -16,6 +19,14 @@ export default function RecipeCard({ recipe }: { recipe: Recipe }) {
       ) : (
         <span className="ck-card-photo ck-photo ck-photo-empty" aria-hidden="true">
           <ChefHat size={28} strokeWidth={1.5} />
+        </span>
+      )}
+      {badge && (
+        <span className="ck-card-badge" role="img" aria-label={video ? 'Link to a video' : 'Just a link'}>
+          {(() => {
+            const Icon = badge;
+            return <Icon size={14} strokeWidth={2.5} aria-hidden="true" fill={video ? 'currentColor' : 'none'} />;
+          })()}
         </span>
       )}
       <span className="ck-card-body">

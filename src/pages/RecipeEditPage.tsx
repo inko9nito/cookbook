@@ -21,7 +21,7 @@ import { say } from '../components/ui/toast';
 type Props = {
   /** `?at=ingredients` or `?at=directions` (issue #82: a recipe page's Add ingredients / Add directions) opens it there */
   f7route?: { params: Record<string, string>; query?: Record<string, string> };
-  f7router?: { back: () => void };
+  f7router?: { back: () => void; navigate: (url: string) => void };
   /** issue #17: photos or screenshots picked with + → From photos or screenshots, to read the new recipe from */
   scanFiles?: File[];
   /** issue #15: a link given with + → From a link, to read the new recipe from */
@@ -392,8 +392,9 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
       steps: draft.steps.filter((s) => s.kind === 'header' || s.text.trim()),
     });
     f7router?.back();
-    // a new recipe lands in the list, maybe out of sight (by the sort); an edit shows on the recipe itself
-    if (isNew) say(`Added “${title}”`);
+    // a new recipe lands in the list, maybe out of sight (by the sort, or hidden by a tag filter: issue #175), so tapping
+    // the toast opens it; an edit shows on the recipe itself
+    if (isNew) say(`Added “${title}”`, { open: () => f7router?.navigate(`/recipe/${encodeURIComponent(draft.id)}/`) });
   };
   const cancel = () => (dirty ? setDiscardOpen(true) : f7router?.back());
   // issue #82: opened from a recipe page's Add directions (or Add ingredients), the editor starts at that section

@@ -494,9 +494,38 @@ async function swipeLeft(ctx, page, locator) {
     await page.waitForTimeout(1200);
     const on = await page.locator('.ck-chip.ck-chip-on').allTextContents();
     if (on.join(',') !== 'Dinner,Quick') throw new Error(`after reopening, the picked chips are ${on.join(',') || 'none'}`);
-    const note = await page.locator('.view.tab-active .page-current .ck-count').textContent();
-    if (!note.includes('any tag')) throw new Error(`count line doesn't say "any tag": ${note}`);
+    // issue #175: a filter left on is in sight: its chips come first (right after All), and the count names it, out of
+    // all the recipes
+    const order = await page.locator('.view.tab-active .page-current .ck-chip').allTextContents();
+    if (order.slice(0, 3).join(',') !== 'All,Dinner,Quick') throw new Error(`the picked chips aren't first: ${order.join(',')}`);
+    const note = (await page.locator('.view.tab-active .page-current .ck-count').textContent()).trim();
+    if (note !== '4 of 6 recipes · Dinner or Quick · Newest first') throw new Error(`the count reads "${note}"`);
   });
+  // issue #175: tapping a chip never moves the chips (one would slide out from under the finger); and a new recipe the
+  // filter hides says so only by the count, but its "Added" toast opens it
+  await step('02d-new-recipe-hidden-by-filter', async () => {
+    const chips = () => page.locator('.view.tab-active .page-current .ck-chip').allTextContents();
+    const before = await chips();
+    await page.locator('.ck-chip', { hasText: 'Quick' }).first().tap(); await page.waitForTimeout(300);
+    if ((await chips()).join() !== before.join()) throw new Error(`a tap moved the chips: ${(await chips()).join(',')}`);
+    await page.locator('.ck-chip', { hasText: 'Quick' }).first().tap(); await page.waitForTimeout(300);
+    await page.locator('.view-main .navbar a[aria-label="New recipe"]').tap(); await page.waitForTimeout(600);
+    await page.locator(MENU_ROW, { hasText: 'Type it in' }).tap(); await page.waitForTimeout(900);
+    await page.locator('.view.tab-active .page-current input[placeholder="Name of recipe"]').fill('Hidden by the filter');
+    await page.locator('.view.tab-active .page-current .navbar a', { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
+    const note = (await page.locator('.view.tab-active .page-current .ck-count').textContent()).trim();
+    if (note !== '4 of 7 recipes · Dinner or Quick · Newest first') throw new Error(`after adding one, the count reads "${note}"`);
+    if (await page.locator('.view.tab-active .page-current .ck-card', { hasText: 'Hidden by the filter' }).count()) throw new Error('the filter shows an untagged recipe');
+    await expectToast('Added “Hidden by the filter”');
+    if (!(await page.locator('.toast.modal-in .ck-toast-chevron').count())) throw new Error('the toast has no chevron to say it opens the recipe');
+    await page.screenshot({ path: path.join(OUT, '02d-added-toast.png') });
+    await page.locator('.toast.modal-in').tap(); await page.waitForTimeout(1000);
+    const title = await page.locator('.view.tab-active .page-current').textContent();
+    if (!title.includes('Hidden by the filter') || !(await page.locator('.view.tab-active .page-current.ck-recipe-page').count())) throw new Error('tapping the toast didn’t open the recipe');
+    if (await page.locator('.toast.modal-in').count()) throw new Error('the toast stays after opening the recipe');
+  });
+  await page.goto(BASE); // the demo forgets the recipe just added (and the address is that recipe's page now)
+  await page.waitForTimeout(1200);
   await step('03-sort-sheet', async () => {
     await page.locator('.ck-chip', { hasText: 'All' }).first().tap();
     await page.locator('.view-main .navbar a[aria-label="Sort recipes"]').tap();

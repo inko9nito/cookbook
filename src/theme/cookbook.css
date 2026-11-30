@@ -371,6 +371,9 @@ html.ios .toast {
 html.ios .toast.toast-bottom .toast-content { padding-bottom: var(--f7-toast-padding-vertical); }
 .ck-toast { display: flex; align-items: center; gap: 8px; }
 .ck-toast svg { flex: none; stroke: var(--ck-accent); }
+/* issue #175: a toast you can tap to open what it's about ends with a quiet chevron */
+.ck-toast svg.ck-toast-chevron { stroke: currentColor; opacity: 0.6; margin-left: -2px; }
+.toast.ck-toast-opens { cursor: pointer; }
 /* Undo (say(text, { undo })): Framework7's toast button, as plain Tomato words at the end of the pill */
 html.ios .toast .toast-button {
   --f7-button-bg-color: transparent;

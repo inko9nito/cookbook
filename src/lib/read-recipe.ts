@@ -65,6 +65,20 @@ export type ReadRequest = z.infer<typeof ReadRequest>;
 /** What the phone sends: the link. */
 export const LinkRequest = z.object({ url: z.string().min(1).max(2000) });
 
+/**
+ * Issue #153: what a page says about itself, for a link the app can't read a recipe from, which is then kept as a
+ * bookmark: its name (the page's title, else made from the address), who it's from, and whether the site refused to
+ * show the page (then the name comes from the address alone).
+ */
+export const LinkPage = z.object({ title: z.string().max(300), site: z.string().max(100), refused: z.boolean().optional() });
+export type LinkPage = z.infer<typeof LinkPage>;
+
+/** A reading with no recipe in it. */
+export const NO_RECIPE: ReadRecipe = {
+  found: false, title: '', source: '', servings: null, servingSize: '', prepMinutes: null, cookMinutes: null,
+  ingredients: [], directions: [], notes: '', dishPhoto: null,
+};
+
 /** A page without a recipe in it for search engines, kept for the background function: its text for Claude. */
 export const PageRequest = z.object({
   page: z.object({
@@ -72,6 +86,8 @@ export const PageRequest = z.object({
     text: z.string().max(100_000),
     /** the page's photo (a data URL), handed back with the reading */
     photo: z.string().startsWith('data:image/').optional(),
+    /** the page's name and site, handed back too: a bookmark if Claude finds no recipe (issue #153) */
+    info: LinkPage.optional(),
   }),
 });
 export type PageRequest = z.infer<typeof PageRequest>;
@@ -80,8 +96,11 @@ export type PageRequest = z.infer<typeof PageRequest>;
 export const JobRequest = z.union([ReadRequest, PageRequest]);
 export type JobRequest = z.infer<typeof JobRequest>;
 
-/** A recipe read from a link: the page's address (after any redirect), and the dish photo the page had, as a data URL. */
-export const LinkReading = z.object({ url: z.string(), recipe: ReadRecipe, photo: z.string().startsWith('data:image/').optional() });
+/**
+ * A recipe read from a link: the page's address (after any redirect), and the dish photo the page had, as a data URL.
+ * With no recipe found (`recipe.found` false), `page` names the page, for keeping it as a bookmark (issue #153).
+ */
+export const LinkReading = z.object({ url: z.string(), recipe: ReadRecipe, photo: z.string().startsWith('data:image/').optional(), page: LinkPage.optional() });
 export type LinkReading = z.infer<typeof LinkReading>;
 
 /** The first web address in what was pasted ("Look at this! https://…"), or a bare "example.com/recipe", or null. */

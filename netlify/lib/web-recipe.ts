@@ -3,7 +3,7 @@
 // into plain text for Claude to read (netlify/lib/read-recipe.ts). Everything here is plain text work on the HTML:
 // no browser, no DOM.
 
-import type { ReadRecipe } from '../../src/lib/read-recipe';
+import type { LinkPage, ReadRecipe } from '../../src/lib/read-recipe';
 
 // ── text ──
 
@@ -85,6 +85,54 @@ export const siteOf = (url: string) => {
     return '';
   }
 };
+
+// ── Issue #153: a page kept as a bookmark ──
+
+/** "Crispy Tofu | Serious Eats" → "Crispy Tofu": the site's name dropped from the end of a page's title. */
+export function cleanPageTitle(title: string, siteName: string, url: string): string {
+  const parts = title.split(/\s+[|–—-]\s+/);
+  if (parts.length < 2) return title.trim();
+  const key = (t: string) => t.toLowerCase().replace(/&/g, 'and').replace(/[^a-z\d]/g, '');
+  // the address's name: its longest part before the ending ("blog.example.com" → "example")
+  const name = siteOf(url).split('.').slice(0, -1).sort((a, b) => b.length - a.length)[0] ?? '';
+  const last = key(parts[parts.length - 1]);
+  const isSite = last && (last === key(siteName) || last === name || (name.length >= 4 && last.includes(name)) || (last.length >= 4 && name.includes(last)));
+  return (isSite ? parts.slice(0, -1).join(' - ') : title).trim();
+}
+
+/**
+ * A name made from a link's address, for a page that couldn't be read: its last words-like part
+ * (".../2026/09/simple-chickpea-curry/" → "Simple chickpea curry"), or "" when it has none (an id like "iZzdbANkLLI").
+ */
+export function titleFromAddress(url: string): string {
+  let path: string[];
+  try {
+    path = new URL(url).pathname.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
+  } catch {
+    return '';
+  }
+  for (const part of path.reverse()) {
+    const words = part.replace(/\.(html?|php|aspx?)$/i, '').replace(/[-_+]+/g, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim();
+    // words: at least two, mostly letters (not an id or a date)
+    if (words.split(' ').filter((w) => /^[\p{L}']{2,}$/u.test(w)).length >= 2) return words[0].toUpperCase() + words.slice(1);
+  }
+  return '';
+}
+
+/** What a page says about itself, for its bookmark: its title (else a name from the address) and the site's name. */
+export function pageFacts(html: string, url: string): LinkPage {
+  const siteName = metaContent(html, 'og:site_name');
+  const site = (siteName && siteName.length <= 60 ? siteName : siteOf(url)).slice(0, 100);
+  const title = cleanPageTitle(cleanText(metaContent(html, 'og:title')) || pageTitle(html), siteName, url);
+  return { title: (title || titleFromAddress(url) || `Recipe from ${siteOf(url)}`).slice(0, 300), site };
+}
+
+/** A bookmark from the address alone: the site wouldn't show the page. */
+export const addressFacts = (url: string): LinkPage => ({
+  title: (titleFromAddress(url) || `Recipe from ${siteOf(url)}`).slice(0, 300),
+  site: siteOf(url).slice(0, 100),
+  refused: true,
+});
 
 // ── schema.org/Recipe (JSON-LD) ──
 
@@ -330,6 +378,8 @@ export class LinkError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** the site is there but wouldn't show the page (refused, too slow, an error of its own): kept as a bookmark (#153) */
+    public bookmark = false,
   ) {
     super(message);
   }
@@ -357,7 +407,7 @@ async function fetchPublic(url: string, init: RequestInit, fetchImpl: typeof fet
     if (!next) return res;
     at = new URL(next, at).href;
   }
-  throw new LinkError(502, 'That link redirects too many times.');
+  throw new LinkError(502, 'That link redirects too many times.', true);
 }
 
 /** Read the body, up to `max` bytes; null when it's longer. */
@@ -394,18 +444,18 @@ export async function fetchPage(url: string, fetchImpl: typeof fetch = fetch, ti
     res = await fetchPublic(url, { headers: PAGE_HEADERS }, fetchImpl, timeoutMs);
   } catch (e) {
     if (e instanceof LinkError) throw e;
-    if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new LinkError(504, `${site} took too long to answer. Try again.`);
+    if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new LinkError(504, `${site} took too long to answer. Try again.`, true);
     throw new LinkError(502, `Couldn’t reach ${site}. Check the link.`);
   }
   if (res.status === 404 || res.status === 410) throw new LinkError(404, `${site} says that page doesn’t exist. Check the link.`);
   if ([401, 403, 429, 451, 503].includes(res.status)) {
-    throw new LinkError(502, `${site} wouldn’t let the app read the page. Take screenshots of the recipe and use From photos or screenshots instead.`);
+    throw new LinkError(502, `${site} wouldn’t let the app read the page. Take screenshots of the recipe and use From photos or screenshots instead.`, true);
   }
-  if (!res.ok) throw new LinkError(502, `${site} answered with an error (${res.status}). Try again later.`);
+  if (!res.ok) throw new LinkError(502, `${site} answered with an error (${res.status}). Try again later.`, true);
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   if (type && !/html|xml|text\/plain/.test(type)) throw new LinkError(415, 'That link isn’t a web page. Use a link to the recipe’s page.');
   const body = await bodyUpTo(res, MAX_PAGE_BYTES);
-  if (!body) throw new LinkError(413, 'That page is too large to read.');
+  if (!body) throw new LinkError(413, 'That page is too large to read.', true);
   const charset = (res.headers.get('content-type') ?? '').match(/charset=([\w-]+)/i)?.[1];
   let html: string;
   try {

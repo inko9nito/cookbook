@@ -5,19 +5,19 @@ import {
 } from 'framework7-react';
 import {
   BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, Star, ChevronDown, ChevronRight, ExternalLink,
-  Pencil, BookPlus, CalendarPlus, ShoppingCart, Share, Copy, Trash2,
+  Pencil, BookPlus, CalendarPlus, ShoppingCart, Share, Copy, Trash2, PenLine, RefreshCw, Play,
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
 import AddToCookbookPopup from '../components/AddToCookbookPopup';
 import { AddRecipePopup } from '../components/AddGroceriesPopup';
-import { useCookbooks, usePlanner, useStore } from '../data/store';
+import { useAccount, useCookbooks, usePlanner, useStore } from '../data/store';
 import { showInPlanner } from '../data/plannerNav';
 import { busyDays, mealName, MEALS, mediumDate, plan, today, upcomingDaysOf, type Day, type Meal } from '../lib/planner';
 import { pickDay } from '../components/ui/pickDay';
 import { colorOf, placesOfRecipe } from '../lib/cookbook';
-import { titleCase, linkedRecipe, newId, usedIn, type Ingredient } from '../lib/recipe';
+import { titleCase, linkedRecipe, newId, usedIn, isBookmark, isVideoLink, type Ingredient } from '../lib/recipe';
 import { friendly } from '../lib/ingredients';
 import { footerText, type UnitPicks } from '../components/ui/ingredientLine';
 import { ConvertibleAmount, toggleTarget, withPick, type ConvertTarget } from '../components/UnitChoices';
@@ -77,7 +77,7 @@ const deleteText = (title: string, users: string[]) =>
 
 type Router = {
   back: (url?: string, options?: { force?: boolean }) => void;
-  navigate: (url: string) => void;
+  navigate: (url: string, options?: { props?: Record<string, unknown> }) => void;
   history: string[];
   view: { el: HTMLElement };
 };
@@ -114,6 +114,8 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const [mealFor, setMealFor] = useState<Day | null>(null);
   const [addingToCookbook, setAddingToCookbook] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
+  const [fillOpen, setFillOpen] = useState(false);
+  const { admin } = useAccount();
   // issue #6: the tapped amount (its popover is open), and units picked for some ingredients until the recipe is
   // closed; cook mode shows and changes the same picks
   const [converting, setConverting] = useState<ConvertTarget | null>(null);
@@ -172,6 +174,10 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const servingsLabel = `${friendly(recipe.servings * factor)} servings`;
   let stepNo = 0;
   const stepCount = recipe.steps.filter((s) => s.kind !== 'header').length;
+  // issue #153: a recipe that's only a link so far (a bookmark): no empty Ingredients and Directions, but "Just a link
+  // for now" with Fill it in, and the footer opens the page (cook mode for a bookmark is a later step of #153)
+  const bookmark = isBookmark(recipe);
+  const video = isVideoLink(recipe.sourceUrl);
 
   return (
     <Page name="recipe" className="ck-recipe-page" hideNavbarOnScroll onPageBeforeIn={hideTabbar}>
@@ -196,11 +202,19 @@ export default function RecipePage({ f7route, f7router }: Props) {
             <span>{othersCooking}</span>
           </Link>
         )}
-        {/* Start cooking opens cook mode on this recipe; once it's there, this brings cook mode back */}
-        <Button fill large className="ck-cta-button" onClick={() => cook.start(recipe.id, { factor, picks })}>
-          {othersCooking > 0 && <Plus {...navIcon} />}
-          {cooked ? 'Resume cooking' : othersCooking > 0 ? 'Add to cooking' : 'Start cooking'}
-        </Button>
+        {/* Start cooking opens cook mode on this recipe; once it's there, this brings cook mode back. A bookmark's opens
+            its page or video instead (issue #153) */}
+        {bookmark && !cooked ? (
+          <Button fill large external href={recipe.sourceUrl} target="_blank" className="ck-cta-button">
+            {video ? <Play {...navIcon} /> : <ExternalLink {...navIcon} />}
+            {video ? 'Watch video' : 'Open page'}
+          </Button>
+        ) : (
+          <Button fill large className="ck-cta-button" onClick={() => cook.start(recipe.id, { factor, picks })}>
+            {othersCooking > 0 && <Plus {...navIcon} />}
+            {cooked ? 'Resume cooking' : othersCooking > 0 ? 'Add to cooking' : 'Start cooking'}
+          </Button>
+        )}
       </Toolbar>
 
       <RecipePhotos photos={recipe.photos} title={recipe.title} />
@@ -230,15 +244,26 @@ export default function RecipePage({ f7route, f7router }: Props) {
           </div>
         </div>
 
-        <div className="ck-sec">
-          <h2>Ingredients</h2>
-          {/* the one place servings show: tap to adjust amounts */}
-          <Link className="ck-scale-button" onClick={() => setScaleOpen(true)} aria-label={`${scaled ? `×${friendly(factor)} · ` : ''}${servingsLabel}, adjust amounts`}>
-            <span>{scaled ? `×${friendly(factor)} · ${servingsLabel}` : servingsLabel}</span>
-            <ChevronDown {...inlineIcon} />
-          </Link>
-        </div>
-        {!recipe.ingredients.some((i) => i.kind !== 'header') && (
+        {bookmark && (
+          <div className="ck-sec-empty ck-bookmark-note">
+            <p>Just a link for now.</p>
+            <Button round small className="ck-soft" onClick={() => setFillOpen(true)}>
+              <PenLine {...inlineIcon} aria-hidden="true" />
+              Fill it in
+            </Button>
+          </div>
+        )}
+        {!bookmark && (
+          <div className="ck-sec">
+            <h2>Ingredients</h2>
+            {/* the one place servings show: tap to adjust amounts */}
+            <Link className="ck-scale-button" onClick={() => setScaleOpen(true)} aria-label={`${scaled ? `×${friendly(factor)} · ` : ''}${servingsLabel}, adjust amounts`}>
+              <span>{scaled ? `×${friendly(factor)} · ${servingsLabel}` : servingsLabel}</span>
+              <ChevronDown {...inlineIcon} />
+            </Link>
+          </div>
+        )}
+        {!bookmark && !recipe.ingredients.some((i) => i.kind !== 'header') && (
           <EmptySection text="No ingredients yet." action="Add ingredients" onAdd={() => f7router?.navigate(`/recipe/${recipe.id}/edit/?at=ingredients`)} />
         )}
       </div>
@@ -265,11 +290,13 @@ export default function RecipePage({ f7route, f7router }: Props) {
       ))}
 
       <div className="ck-panel ck-panel-rest">
-        <div className="ck-sec">
-          <h2>Directions</h2>
-        </div>
+        {!bookmark && (
+          <div className="ck-sec">
+            <h2>Directions</h2>
+          </div>
+        )}
         {/* issue #82: no directions yet says so, with a way to add them, instead of a gap under the heading */}
-        {stepCount === 0 && (
+        {!bookmark && stepCount === 0 && (
           <EmptySection text="No directions yet." action="Add directions" onAdd={() => f7router?.navigate(`/recipe/${recipe.id}/edit/?at=directions`)} />
         )}
         {recipe.steps.length > 0 && (
@@ -375,6 +402,20 @@ export default function RecipePage({ f7route, f7router }: Props) {
       {/* issue #64: its ingredients onto the grocery list, at the servings shown */}
       <AddRecipePopup recipe={addingToList ? recipe : null} servings={Math.round(recipe.servings * factor * 100) / 100} onClosed={() => setAddingToList(false)} />
 
+      {/* issue #153: Fill it in, on a bookmark: read the page again (reading links is the admin's, #146), or type it in */}
+      <Menu
+        key="fill-menu"
+        opened={fillOpen}
+        onClosed={() => setFillOpen(false)}
+        groups={[
+          [
+            ...(admin && recipe.sourceUrl
+              ? [{ label: 'Try the page again', icon: RefreshCw, onClick: () => f7router?.navigate(`/recipe/${recipe.id}/edit/`, { props: { scanUrl: recipe.sourceUrl } }) }]
+              : []),
+            { label: 'Type it in', icon: PenLine, onClick: () => f7router?.navigate(`/recipe/${recipe.id}/edit/?at=ingredients`) },
+          ],
+        ]}
+      />
       <Menu
         opened={!!mealFor}
         onClosed={() => setMealFor(null)}
@@ -390,7 +431,8 @@ export default function RecipePage({ f7route, f7router }: Props) {
           [
             { label: 'Add to Cookbook', icon: BookPlus, onClick: () => setAddingToCookbook(true) },
             { label: 'Add to Planner', icon: CalendarPlus, onClick: addToPlanner },
-            { label: 'Add to Grocery List', icon: ShoppingCart, onClick: () => setAddingToList(true) },
+            // a bookmark has nothing to buy (issue #153)
+            ...(bookmark ? [] : [{ label: 'Add to Grocery List', icon: ShoppingCart, onClick: () => setAddingToList(true) }]),
           ],
           [
             { label: 'Duplicate', icon: Copy, onClick: () => soon('Duplicating') },

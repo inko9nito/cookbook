@@ -165,3 +165,25 @@ export const recipeNamed = (name: string, recipes: Recipe[]) => (plain(name) ? r
 
 /** Recipes that use this one as an ingredient. */
 export const usedIn = (id: string, recipes: Recipe[]) => recipes.filter((r) => r.id !== id && r.ingredients.some((i) => i.recipeId === id));
+
+// ── Issue #153: bookmarks ──
+
+/** A link to a video (YouTube, TikTok, an Instagram reel, Vimeo): its bookmark shows a play badge and Watch video. */
+export function isVideoLink(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^(www|m)\./, '');
+    if (['youtube.com', 'youtu.be', 'tiktok.com', 'vimeo.com'].includes(host) || host.endsWith('.tiktok.com')) return true;
+    return host === 'instagram.com' && /^\/(reels?|tv)\//.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A bookmark: a recipe that's only a link so far (a page the app couldn't read a recipe from), with a source link and
+ * no ingredients or steps. Not a kind of its own: once it has ingredients or steps it's an ordinary recipe.
+ */
+export const isBookmark = (r: Pick<Recipe, 'sourceUrl' | 'ingredients' | 'steps'>): boolean =>
+  !!r.sourceUrl?.trim() && !r.ingredients.some((i) => i.kind !== 'header') && !r.steps.some((s) => s.kind !== 'header' && s.text.trim());

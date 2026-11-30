@@ -2,12 +2,12 @@
 // Running locally (the UI checks, `npm run dev`): a demo backend in memory, starting from the sample recipes, because
 // sign-in only works on a Netlify deploy.
 
-import { Settings, type Recipe } from '../lib/recipe';
+import { Settings, isVideoLink, type Recipe } from '../lib/recipe';
 import type { Cookbook } from '../lib/cookbook';
 import { today, type Planned } from '../lib/planner';
 import type { GroceryChange, GroceryItem } from '../lib/groceries';
 import { nameOf, ruleThings, type GroceryName } from '../lib/grocery-names';
-import { LinkReading, ReadRecipe, type ReadRequest } from '../lib/read-recipe';
+import { LinkReading, NO_RECIPE, ReadRecipe, type ReadRequest } from '../lib/read-recipe';
 import {
   demoCookbooks as demoCookbooksSeed, demoGroceries as demoGroceriesSeed, demoPlanned as demoPlannedSeed, demoRecipes as demoRecipesSeed, demoStores,
 } from '../demo/data';
@@ -331,12 +331,14 @@ const demo: Backend = {
     return demoReading(images[0]);
   },
   // no web access locally: after a moment, a made-up recipe for any link, with one of the sample photos.
-  // `?readfail` makes it fail instead, for the UI check.
+  // `?readfail` makes it fail instead (a site that can't be reached), for the UI check. Issue #153: a video link is a
+  // bookmark (no recipe, the video's name and photo); so is any link with `?readbookmark` (a page with no recipe) or
+  // `?readrefused` (a site that wouldn't show the page: the name from the address, no photo).
   readLink: async (url) => {
     await new Promise((r) => setTimeout(r, 1500));
-    if (new URLSearchParams(location.search).has('readfail')) {
-      throw new ApiError(502, 'example.com wouldn’t let the app read the page. Take screenshots of the recipe and use From photos or screenshots instead.');
-    }
+    const asked = new URLSearchParams(location.search);
+    if (asked.has('readfail')) throw new ApiError(502, 'Couldn’t reach example.com. Check the link.');
+    if (asked.has('readrefused')) return { url, recipe: NO_RECIPE, page: { title: 'Weeknight chickpea curry', site: 'example.com', refused: true } };
     const blob = await (await fetch('/photos/meatballs.jpg')).blob().catch(() => null);
     const photo = blob?.type.startsWith('image/')
       ? await new Promise<string>((done) => {
@@ -345,6 +347,8 @@ const demo: Backend = {
           reader.readAsDataURL(blob);
         })
       : undefined;
+    if (isVideoLink(url)) return { url, recipe: NO_RECIPE, ...(photo ? { photo } : {}), page: { title: 'Crispy tofu in 60 seconds', site: 'YouTube' } };
+    if (asked.has('readbookmark')) return { url, recipe: NO_RECIPE, ...(photo ? { photo } : {}), page: { title: 'Smoky black bean soup', site: 'Example Kitchen' } };
     return { url, recipe: demoLinkReading, ...(photo ? { photo } : {}) };
   },
   listPlanned: async () => structuredClone(demoPlanned),

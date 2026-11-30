@@ -5,7 +5,7 @@ import {
 } from 'framework7-react';
 import { Camera, ImagePlus, Trash2, Plus, ArrowUp, ArrowDown, Crop, Star, Globe } from 'lucide-react';
 import { useStore } from '../data/store';
-import { COURSES, emptyRecipe, newId, titleCase, withRaw, linkedRecipe, recipeNamed, type Ingredient, type Photo, type Recipe, type Step } from '../lib/recipe';
+import { COURSES, emptyRecipe, isVideoLink, newId, titleCase, withRaw, linkedRecipe, recipeNamed, type Ingredient, type Photo, type Recipe, type Step } from '../lib/recipe';
 import { parseLine, isHeaderLine, headerText, pastedLines, isStepLabel, stepText } from '../lib/ingredients';
 import IngredientSheet from '../components/IngredientSheet';
 import RecipeLinkPopup from '../components/RecipeLinkPopup';
@@ -38,7 +38,11 @@ const siteOf = (url: string) => {
 };
 
 /** Reading a new recipe from photos (issue #17) or a link (#15): under way, done, nothing found, or failed (with why). */
-type Scan = { status: 'reading' | 'read' | 'empty' } | { status: 'failed'; message: string };
+type Scan =
+  | { status: 'reading' | 'read' | 'empty' }
+  | { status: 'failed'; message: string }
+  // issue #153: no recipe on the page, so it's kept as a link (a bookmark)
+  | { status: 'bookmark'; site: string; refused: boolean; video: boolean };
 
 const move = <T,>(list: T[], from: number, to: number) => {
   const copy = [...list];
@@ -331,14 +335,26 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
   const readLink = async (link: string) => {
     setScan({ status: 'reading' });
     try {
-      const { url, recipe, photo } = await backend.readLink(link);
-      if (!recipe.found) return setScan({ status: 'empty' });
-      const picture = photo
+      const { url, recipe, photo, page } = await backend.readLink(link);
+      if (!recipe.found && !page) return setScan({ status: 'empty' });
+      // the page's photo, for a new recipe (Try the page again on a bookmark keeps the photos it has, issue #153)
+      const picture = photo && isNew
         ? await fetch(photo)
             .then((r) => r.blob())
             .then((b) => photoFromFile(new File([b], 'photo', { type: b.type }), newId()))
             .catch(() => null)
         : null;
+      // issue #153: a page with no recipe the app can read is kept as a link: its name, site, link and photo
+      if (!recipe.found && page) {
+        setDraft((d) => ({
+          ...d,
+          title: d.title.trim() ? d.title : page.title,
+          source: d.source.trim() ? d.source : page.site,
+          sourceUrl: d.sourceUrl?.trim() && d.sourceUrl !== link ? d.sourceUrl : url,
+          photos: picture ? [...d.photos, picture] : d.photos,
+        }));
+        return setScan({ status: 'bookmark', site: page.site || siteOf(url), refused: !!page.refused, video: isVideoLink(url) });
+      }
       setDraft((d) => ({ ...withReading(d, recipe, others), sourceUrl: d.sourceUrl?.trim() && d.sourceUrl !== link ? d.sourceUrl : url, photos: picture ? [...d.photos, picture] : d.photos }));
       setScan({ status: 'read' });
     } catch (e) {
@@ -377,6 +393,7 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
     read: 'Recipe read',
     empty: 'No recipe found',
     failed: 'Couldn’t read the recipe',
+    bookmark: 'Saved as a link',
   };
 
   const save = () => {
@@ -454,6 +471,12 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
                   {scan.status === 'read' && 'Check it against the page before saving.'}
                   {scan.status === 'empty' && 'Type it in below, or take screenshots of the recipe and use From photos or screenshots.'}
                   {scan.status === 'failed' && scan.message}
+                  {scan.status === 'bookmark' &&
+                    (scan.video
+                      ? 'Saved as a link to the video.'
+                      : scan.refused
+                        ? `${scan.site} wouldn’t let the app read the page, so it’s saved as a link.`
+                        : 'No recipe found on this page, so it’s saved as a link. You can fill it in now or later.')}
                 </p>
               ) : (
                 <p className="ck-scan-detail">

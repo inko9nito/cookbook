@@ -124,7 +124,8 @@ function StepField({ step, no, onType, onKeyDown }: StepFieldProps & { slot: 'ti
 export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }: Props) {
   const { recipes, saveRecipe } = useStore();
   const id = f7route?.params.id;
-  const original = useMemo<Recipe>(() => recipes.find((r) => r.id === id) ?? emptyRecipe(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // issue #173: a recipe from a link starts with the link as its Source link, so it's kept even if the page can't be read
+  const original = useMemo<Recipe>(() => recipes.find((r) => r.id === id) ?? { ...emptyRecipe(), ...(scanUrl ? { sourceUrl: scanUrl } : {}) }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<Recipe>(original);
   const set = (patch: Partial<Recipe>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -338,7 +339,7 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
             .then((b) => photoFromFile(new File([b], 'photo', { type: b.type }), newId()))
             .catch(() => null)
         : null;
-      setDraft((d) => ({ ...withReading(d, recipe, others), sourceUrl: d.sourceUrl || url, photos: picture ? [...d.photos, picture] : d.photos }));
+      setDraft((d) => ({ ...withReading(d, recipe, others), sourceUrl: d.sourceUrl?.trim() && d.sourceUrl !== link ? d.sourceUrl : url, photos: picture ? [...d.photos, picture] : d.photos }));
       setScan({ status: 'read' });
     } catch (e) {
       failed(e);

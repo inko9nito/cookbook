@@ -70,11 +70,62 @@ async function withUploadedPhotos(r: Recipe): Promise<Recipe> {
   return { ...r, photos };
 }
 
+// Issue #173: a change made without a connection waits on the phone, and is kept with the cache when the app closes.
+// Brought back at the next launch it has only its data, not the code that sends it, and it stayed first in its queue
+// for good: every save after it waited behind it (with no error), so no new recipe reached the server. Each kind of
+// change is named (its mutationKey) and how it's sent is here, so one brought back is sent once the app is open again.
+const SENDS: Record<string, (v: never) => Promise<unknown>> = {
+  'save-recipe': async (r: Recipe) => backend.saveRecipe(await withUploadedPhotos(r)),
+  'delete-recipe': backend.deleteRecipe,
+  'save-settings': backend.saveSettings,
+  'save-cookbook': backend.saveCookbook,
+  'delete-cookbook': backend.deleteCookbook,
+  'save-planned': backend.savePlanned,
+  'delete-planned': backend.deletePlanned,
+  'change-groceries': backend.changeGroceries,
+};
+/** What kind of change a kept one is: its name, or (kept before they had names) its queue and what it carries. */
+function kindOf(key: unknown, scope: string | undefined, variables: unknown): string | undefined {
+  const named = Array.isArray(key) && typeof key[0] === 'string' ? key[0] : undefined;
+  if (named) return named in SENDS ? named : undefined;
+  const id = typeof variables === 'string';
+  if (scope === 'recipes') return id ? 'delete-recipe' : 'save-recipe';
+  if (scope === 'cookbooks') return id ? 'delete-cookbook' : 'save-cookbook';
+  if (scope === 'planner') return id ? 'delete-planned' : 'save-planned';
+  if (scope === 'groceries') return 'change-groceries';
+  if (scope === undefined && variables && typeof variables === 'object') return 'save-settings';
+  return undefined;
+}
+
+/** Send the changes kept from before the app was closed, in the order they were made, then load everything afresh. */
+function sendKept() {
+  const cache = queryClient.getMutationCache();
+  const kept = cache.getAll().filter((m) => m.state.status === 'pending' && !m.options.mutationFn);
+  if (!kept.length) return;
+  for (const m of kept) {
+    const kind = kindOf(m.options.mutationKey, m.options.scope?.id, m.state.variables);
+    if (!kind) {
+      cache.remove(m); // nothing knows how to send it: it would only hold up the changes after it
+      continue;
+    }
+    m.setOptions({
+      ...m.options,
+      mutationKey: [kind],
+      mutationFn: SENDS[kind] as (v: unknown) => Promise<unknown>,
+      onError: (e: unknown) => toast(`Couldn’t save a change made earlier. ${e instanceof Error ? e.message : ''}`.trim()),
+    });
+  }
+  void queryClient.resumePausedMutations().then(() => queryClient.invalidateQueries());
+}
+
+// the demo starts fresh every time; `?keep` keeps its cache like the live site, for the UI check (#173)
+const keep = !isDemo || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('keep'));
+
 export function StoreProvider({ children }: { children: ReactNode }) {
-  // the live site keeps its cache across launches; the demo starts fresh every time
-  if (isDemo) return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  // the live site keeps its cache across launches
+  if (!keep) return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   return (
-    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 30 * DAY, buster: 'v1' }}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 30 * DAY, buster: 'v1' }} onSuccess={sendKept}>
       {children}
     </PersistQueryClientProvider>
   );
@@ -119,6 +170,7 @@ export function useStore() {
   const settingsQuery = useQuery({ queryKey: SETTINGS, queryFn: backend.getSettings, enabled });
 
   const save = useMutation({
+    mutationKey: ['save-recipe'],
     mutationFn: async (r: Recipe) => backend.saveRecipe(await withUploadedPhotos(r)),
     scope: { id: 'recipes' },
     onMutate: (r) => {
@@ -138,6 +190,7 @@ export function useStore() {
   });
 
   const remove = useMutation({
+    mutationKey: ['delete-recipe'],
     mutationFn: backend.deleteRecipe,
     scope: { id: 'recipes' },
     onMutate: (id: string) => {
@@ -157,6 +210,7 @@ export function useStore() {
   });
 
   const changeSettings = useMutation({
+    mutationKey: ['save-settings'],
     mutationFn: backend.saveSettings,
     onMutate: async (patch: Partial<Settings>) => {
       await qc.cancelQueries({ queryKey: SETTINGS });
@@ -213,6 +267,7 @@ export function useCookbooks() {
   const query = useQuery({ queryKey: COOKBOOKS, queryFn: fetchCookbooks, enabled });
 
   const save = useMutation({
+    mutationKey: ['save-cookbook'],
     mutationFn: backend.saveCookbook,
     scope: { id: 'cookbooks' },
     onMutate: (c: Cookbook) => {
@@ -231,6 +286,7 @@ export function useCookbooks() {
   });
 
   const remove = useMutation({
+    mutationKey: ['delete-cookbook'],
     mutationFn: backend.deleteCookbook,
     scope: { id: 'cookbooks' },
     onMutate: (id: string) => {
@@ -271,6 +327,7 @@ export function usePlanner() {
   const query = useQuery({ queryKey: PLANNER, queryFn: fetchPlanned, enabled });
 
   const save = useMutation({
+    mutationKey: ['save-planned'],
     mutationFn: backend.savePlanned,
     scope: { id: 'planner' },
     onMutate: (p: Planned) => {
@@ -285,6 +342,7 @@ export function usePlanner() {
   });
 
   const remove = useMutation({
+    mutationKey: ['delete-planned'],
     mutationFn: backend.deletePlanned,
     scope: { id: 'planner' },
     onMutate: (id: string) => {
@@ -320,6 +378,7 @@ export function useGroceries() {
   const query = useQuery({ queryKey: GROCERIES, queryFn: fetchGroceries, enabled });
 
   const change = useMutation({
+    mutationKey: ['change-groceries'],
     mutationFn: backend.changeGroceries,
     scope: { id: 'groceries' },
     onMutate: ({ save, remove }: { save: GroceryItem[]; remove: string[] }) => {

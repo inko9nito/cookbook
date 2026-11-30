@@ -1251,6 +1251,9 @@ async function swipeLeft(ctx, page, locator) {
     const text = await page.locator('.view.tab-active .page-current .ck-scan-text').textContent();
     if (!/^Couldn’t read the recipe.*wouldn’t let the app read the page/.test(text)) throw new Error(`the editor says "${text}"`);
     if (!(await page.locator('.view.tab-active .page-current .ck-scan .button', { hasText: 'Try again' }).count())) throw new Error('no Try again');
+    // issue #173: the link is kept as the Source link even though the page couldn't be read (it used to be left empty)
+    const kept = await page.locator('.view.tab-active .page-current textarea[placeholder="https://"]').inputValue();
+    if (kept !== LINK) throw new Error(`Source link holds "${kept}" after a failed read`);
   });
 
   await page.goto(BASE);
@@ -3804,6 +3807,59 @@ async function swipeLeft(ctx, page, locator) {
     await page.reload(); await page.waitForTimeout(1000);
     if (!(await page.locator('#ck-launch .ck-launch-stage').isVisible())) throw new Error('the pot stays away on the next ordinary launch');
   });
+
+  // issue #173: a save made without a connection is kept with the cache when the app closes. Brought back at the next
+  // launch, it used to stay first in its queue for good, holding up every save after it (no new recipe reached the
+  // server, with no error). `?keep` keeps the demo's cache like the live site's; the demo backend forgets its recipes on
+  // every load, so a recipe in the list after reopening is one that was sent again. Kept saves from before #173 have no
+  // name (mutationKey): 173b takes the name off, as on the user's phone.
+  for (const [name, unnamed] of [['173a-kept-save-sent-on-reopen', false], ['173b-kept-unnamed-save-sent-on-reopen', true]]) {
+    const kctx = await browser.newContext({ ...devices['iPhone 15 Pro'], deviceScaleFactor: 1 });
+    await kctx.route('**/ck-blank.html', (r) => r.fulfill({ contentType: 'text/html', body: '<p></p>' }));
+    let p = await kctx.newPage();
+    try {
+      const newRecipe = async (title) => {
+        await p.locator('.navbar a[aria-label="New recipe"]').first().tap(); await p.waitForTimeout(600);
+        await p.locator(MENU_ROW, { hasText: 'Type it in' }).tap(); await p.waitForTimeout(900);
+        await p.locator('.view.tab-active .page-current input[placeholder="Name of recipe"]').fill(title);
+        await p.locator('.view.tab-active .page-current .navbar a', { hasText: 'Save' }).tap(); await p.waitForTimeout(1500);
+      };
+      const listed = (title) => p.locator('#view-recipes .page-current .ck-card', { hasText: title }).count();
+      const kept = () => p.evaluate((unnamed) => new Promise((done) => {
+        const open = indexedDB.open('keyval-store');
+        open.onsuccess = () => {
+          const store = open.result.transaction('keyval', 'readwrite').objectStore('keyval');
+          const get = store.get('cookbook.cache');
+          get.onsuccess = () => {
+            const cache = JSON.parse(get.result);
+            if (unnamed) cache.clientState.mutations.forEach((m) => delete m.mutationKey);
+            store.put(JSON.stringify(cache), 'cookbook.cache').onsuccess = () => done(cache.clientState.mutations.length);
+          };
+        };
+      }), unnamed);
+      await p.goto(`${BASE}?keep`); await p.waitForTimeout(1500);
+      await kctx.setOffline(true);
+      await newRecipe('Saved offline');
+      await p.waitForTimeout(2000); // the cache is written a moment after a change
+      await p.close();
+      await kctx.setOffline(false);
+      p = await kctx.newPage();
+      p.on('pageerror', (e) => errors.push(e.message));
+      await p.goto(new URL('ck-blank.html', BASE).href);
+      if ((await kept()) !== 1) throw new Error('the save made offline wasn’t kept with the cache');
+      await p.goto(`${BASE}?keep`); await p.waitForTimeout(3000);
+      if (!(await listed('Saved offline'))) throw new Error('the kept save wasn’t sent when the app opened again');
+      await newRecipe('Saved after');
+      await p.waitForTimeout(1500);
+      if (await kept()) throw new Error('a save is still waiting after the kept one was sent');
+      total += await audit(p, name);
+    } catch (e) {
+      total += 1;
+      console.log(`✗ ${name}: could not reach this state (${e.message.split('\n')[0]})`);
+      await p.screenshot({ path: path.join(OUT, `${name}-failed.png`) }).catch(() => {});
+    }
+    await kctx.close();
+  }
 
   // issue #169: the app icon's badge counts the recipes in cook mode, and a timer's push is held on the server (the demo
   // keeps it in window.ckPushTimers) until it's stopped. The first timer asks iOS whether the app may send notifications

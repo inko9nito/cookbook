@@ -1252,7 +1252,7 @@ async function swipeLeft(ctx, page, locator) {
     if (!/^Couldn’t read the recipe.*wouldn’t let the app read the page/.test(text)) throw new Error(`the editor says "${text}"`);
     if (!(await page.locator('.view.tab-active .page-current .ck-scan .button', { hasText: 'Try again' }).count())) throw new Error('no Try again');
     // issue #173: the link is kept as the Source link even though the page couldn't be read (it used to be left empty)
-    const kept = await page.locator('.view.tab-active .page-current input[placeholder="https://"]').inputValue();
+    const kept = await page.locator('.view.tab-active .page-current textarea[placeholder="https://"]').inputValue();
     if (kept !== LINK) throw new Error(`Source link holds "${kept}" after a failed read`);
   });
 

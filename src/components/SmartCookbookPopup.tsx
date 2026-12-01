@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Popup, Page, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListButton, Block, BlockFooter, Segmented, Button, f7 } from 'framework7-react';
-import { ChefHat } from 'lucide-react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Popup, Page, View, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListInput, ListButton, Block, BlockFooter,
+  Searchbar, Segmented, Button, f7,
+} from 'framework7-react';
+import { Check, ChefHat } from 'lucide-react';
 import { photoStyle } from './ui/photo';
-import Menu, { type MenuItem } from './ui/Menu';
-import TypeSheet from './TypeSheet';
-import TagFilterPopup from './TagFilterPopup';
+import { typeIcon } from './ui/typeIcons';
 import { useStore } from '../data/store';
 import { emptyCookbook, recipeCount, type Cookbook } from '../lib/cookbook';
-import { coverPhoto, newId } from '../lib/recipe';
-import { emptySmart, filterCount, hasFilters, minutesText, onlyType, ROW_TEXT, smartRecipes, type Smart } from '../lib/smart';
+import { coverPhoto, newId, titleCase, type Recipe, type RecipeType } from '../lib/recipe';
+import { searchWords } from '../lib/search';
+import { emptySmart, filterCount, hasFilters, matches, minutesText, onlyType, ROW_TEXT, smartRecipes, type Smart } from '../lib/smart';
 
 type Props = {
   opened: boolean;
@@ -20,12 +22,6 @@ type Props = {
   onClosed: () => void;
 };
 
-type Picking = 'type' | 'tags' | 'time' | 'rating' | 'made' | null;
-
-const TIMES = [15, 30, 45, 60, 120];
-const RATINGS = [2, 3, 4, 5];
-const MADE: Smart['made'][] = ['never', 1, 3, 5];
-
 /** New Smart Cookbook asks for its name first, as New Cookbook does; then the filters screen opens. */
 export function promptSmartName(onName: (name: string) => void) {
   f7.dialog.prompt('Name it after what it gathers, like “Quick dinners”.', 'New Smart Cookbook', (name: string) => {
@@ -33,38 +29,288 @@ export function promptSmartName(onName: (name: string) => void) {
   });
 }
 
+// ── The screen's state, shared by its pages (a Framework7 View inside the popup, as Shop this week) ──
+
+type Field = 'type' | 'tags' | 'name' | 'time' | 'rating' | 'made' | 'source';
+type FiltersState = {
+  title: string;
+  smart: Smart;
+  set: (patch: Partial<Smart>) => void;
+  clear: () => void;
+  ready: boolean;
+  done: () => void;
+  recipes: Recipe[];
+  types: RecipeType[];
+};
+const FiltersContext = createContext<FiltersState | null>(null);
+const useFilters = () => useContext(FiltersContext)!;
+
+/** Each filter: its row's name and what the row says is set ("" for Any). */
+const FIELDS: { field: Field; label: string; text: (s: Smart, types: RecipeType[]) => string }[] = [
+  { field: 'type', label: 'Type', text: (s, t) => ROW_TEXT.type(s, t) },
+  { field: 'tags', label: 'Tags', text: (s) => ROW_TEXT.tags(s) },
+  { field: 'name', label: 'Name', text: (s) => ROW_TEXT.name(s) },
+  { field: 'time', label: 'Total time', text: (s) => ROW_TEXT.time(s) },
+  { field: 'rating', label: 'Rating', text: (s) => ROW_TEXT.rating(s) },
+  { field: 'made', label: 'Cooked', text: (s) => ROW_TEXT.made(s) },
+  { field: 'source', label: 'Source', text: (s) => ROW_TEXT.source(s) },
+];
+const labelOf = (f: Field) => FIELDS.find((x) => x.field === f)!.label;
+
+/** What each filter's page clears back to (its Any). */
+const ANY: Record<Field, Partial<Smart>> = {
+  type: { type: null, typeNot: false },
+  tags: { tags: [], tagMode: 'any' },
+  name: { name: '' },
+  time: { maxMinutes: null },
+  rating: { minRating: null },
+  made: { made: null },
+  source: { source: '' },
+};
+
+/** The first page: one row per filter, "Any" until set; All / Any filter; Clear All; the recipes that match, live. */
+function FiltersStep({ f7router }: { f7router?: { navigate: (url: string) => void } }) {
+  const s = useFilters();
+  const matching = smartRecipes(s.smart, s.recipes, s.types);
+  const any = hasFilters(s.smart);
+  const n = matching.length;
+  return (
+    <Page name="smart-filters">
+      <Navbar innerClassName="navbar-inner-centered-title">
+        <NavLeft>
+          <Link popupClose>Cancel</Link>
+        </NavLeft>
+        <NavTitle>{s.title}</NavTitle>
+        <NavRight>
+          <Link className={`ck-nav-primary${s.ready ? '' : ' disabled'}`} onClick={s.done}>
+            Done
+          </Link>
+        </NavRight>
+      </Navbar>
+      {/* all the filters set (the default) or any of them: only once there are two */}
+      {filterCount(s.smart) > 1 && (
+        <Block key="match" className="ck-tags-match ck-smart-match">
+          <Segmented strong>
+            <Button active={s.smart.match === 'all'} onClick={() => s.set({ match: 'all' })}>
+              All filters
+            </Button>
+            <Button active={s.smart.match === 'any'} onClick={() => s.set({ match: 'any' })}>
+              Any filter
+            </Button>
+          </Segmented>
+        </Block>
+      )}
+      <List key="rows" strongIos insetIos dividersIos className="ck-smart-rows">
+        {FIELDS.map(({ field, label, text }) => {
+          const set = text(s.smart, s.types);
+          return <ListItem key={field} link="#" title={label} after={set || 'Any'} className={set ? 'ck-smart-row-set' : undefined} onClick={() => f7router?.navigate(`/smart/${field}/`)} />;
+        })}
+      </List>
+      {any && (
+        <List key="clear" strongIos insetIos className="ck-smart-clear">
+          <ListButton onClick={s.clear}>Clear All</ListButton>
+        </List>
+      )}
+      {/* the recipes it will hold, live, as photo tiles (the user: show them, don't just count them) */}
+      <BlockFooter key="count" className="ck-smart-count">
+        {!any ? 'Set a filter to say which recipes go in it.' : n ? `${recipeCount(n)} now` : 'No recipes match yet. It fills itself as recipes change.'}
+      </BlockFooter>
+      {any && n > 0 && (
+        <Block key="matching" className="ck-smart-preview">
+          {matching.map((r) => (
+            <span key={r.id} className="ck-smart-tile">
+              {coverPhoto(r) ? (
+                <span className="ck-smart-tile-photo ck-photo" style={photoStyle(coverPhoto(r))} aria-hidden="true" />
+              ) : (
+                <span className="ck-smart-tile-photo ck-photo ck-photo-empty" aria-hidden="true">
+                  <ChefHat size={20} strokeWidth={1.5} />
+                </span>
+              )}
+              <span className="ck-smart-tile-title">{r.title}</span>
+            </span>
+          ))}
+        </Block>
+      )}
+    </Page>
+  );
+}
+
 /**
- * Issue #69: a smart cookbook's filters, as rows like a shop's Filter screen (the user's direction, from their
- * screenshots): a full-screen popup (Cancel / Done; it stacks like Add Recipes) with one row for each thing it can
- * filter by, its name on the left and what's set on the right ("Any" until then): Type (the type sheet, is or is not),
- * Tags (Filter by Tag: any, all or none of them), Name and Source (words, asked in a prompt), Total time, Rating and
- * Cooked (menus). A recipe goes in when it matches every row that's set, or any (All filters / Any filter, above the rows
- * once two are set); under the rows, the recipes that do, live, as photo tiles. No
- * name field (the user: Rename does that; a new one's name is asked first). Done saves once a row is set. New Smart
- * Cookbook and Edit Filters both open it.
+ * A choice on a filter's page: its name (an icon before it for a type), how many recipes it matches, ✓ when picked. A
+ * function, not a component: Framework7's List only lays out its own ListItems as rows.
+ */
+function choice({ key, label, count, on, icon: Icon, onClick }: { key: string; label: string; count: number; on: boolean; icon?: ReturnType<typeof typeIcon>; onClick: () => void }) {
+  return (
+    <ListItem key={key} link="#" noChevron title={label} after={String(count)} className={`ck-choice${on ? ' ck-choice-on' : ''}`} onClick={onClick}>
+      <span slot="media" className="ck-choice-media">
+        {on ? <Check size={18} strokeWidth={2.25} className="ck-choice-check" role="img" aria-label="Picked" /> : <span className="ck-choice-space" />}
+        {Icon && <Icon size={18} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />}
+      </span>
+    </ListItem>
+  );
+}
+
+/**
+ * A filter's page, slid in from its row (the user's direction, from their recording of a shop's Filter screen): the
+ * filter's name with a back arrow, Any at the right (clears it and goes back; ✓ while it's Any), then its choices as one
+ * list, each with how many recipes it matches and ✓ when picked: every filter the same way. Type adds Is / Is not,
+ * Tags Any / All / None and a search field, Source a search field; Name is words typed.
+ */
+function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field } }; f7router?: { back: () => void } }) {
+  const s = useFilters();
+  const field = f7route?.params.field ?? 'type';
+  const [query, setQuery] = useState('');
+  const count = (patch: Partial<Smart>) => s.recipes.filter((r) => matches(r, { ...emptySmart(), ...patch }, s.types)).length;
+  const isAny = !FIELDS.find((x) => x.field === field)!.text(s.smart, s.types);
+
+  let body: ReactNode = null;
+  if (field === 'type') {
+    body = [
+      <Block key="not" className="ck-tags-match ck-smart-match">
+        <Segmented strong>
+          <Button active={!s.smart.typeNot} onClick={() => s.set({ typeNot: false })}>
+            Is
+          </Button>
+          <Button active={s.smart.typeNot} onClick={() => s.set({ typeNot: true })}>
+            Is not
+          </Button>
+        </Segmented>
+      </Block>,
+      <List key="choices" strongIos insetIos dividersIos className="ck-choices">
+        {s.types.map((t) => (
+          choice({ key: t.id, label: t.name, icon: typeIcon(t), count: count({ type: t.id }), on: s.smart.type === t.id, onClick: () => s.set({ type: s.smart.type === t.id ? null : t.id }) })
+        ))}
+      </List>,
+    ];
+  } else if (field === 'tags' || field === 'source') {
+    // every tag, or every source, in use, A–Z; the picked ones first, so they're in sight
+    const counts = new Map<string, number>();
+    for (const r of s.recipes) {
+      const values = field === 'tags' ? r.tags : r.source.trim() ? [r.source.trim()] : [];
+      for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
+    const picked = field === 'tags' ? s.smart.tags : s.smart.source ? [s.smart.source] : [];
+    const words = searchWords(query);
+    const all = [...counts].sort(([a], [b]) => a.localeCompare(b)).filter(([v]) => words.every((w) => v.toLowerCase().includes(w)));
+    const shown = [...all.filter(([v]) => picked.includes(v)), ...all.filter(([v]) => !picked.includes(v))];
+    const tap = (v: string) =>
+      field === 'tags' ? s.set({ tags: picked.includes(v) ? picked.filter((x) => x !== v) : [...picked, v] }) : s.set({ source: picked.includes(v) ? '' : v });
+    body = [
+      <div key="search" className="ck-link-search">
+        <Searchbar
+          customSearch
+          backdrop={false}
+          disableButton={false}
+          placeholder={field === 'tags' ? 'Search tags' : 'Search sources'}
+          onSearchbarSearch={(_sb, q) => setQuery(String(q ?? ''))}
+          onSearchbarClear={() => setQuery('')}
+        />
+      </div>,
+      field === 'tags' && (
+        <Block key="mode" className="ck-tags-match ck-smart-match">
+          <Segmented strong>
+            <Button active={s.smart.tagMode === 'any'} onClick={() => s.set({ tagMode: 'any' })}>
+              Any
+            </Button>
+            <Button active={s.smart.tagMode === 'all'} onClick={() => s.set({ tagMode: 'all' })}>
+              All
+            </Button>
+            <Button active={s.smart.tagMode === 'none'} onClick={() => s.set({ tagMode: 'none' })}>
+              None
+            </Button>
+          </Segmented>
+        </Block>
+      ),
+      <List key="choices" strongIos insetIos dividersIos className="ck-choices">
+        {shown.map(([v, n]) => (
+          choice({ key: v, label: field === 'tags' ? titleCase(v) : v, count: n, on: picked.includes(v), onClick: () => tap(v) })
+        ))}
+      </List>,
+      !shown.length && (
+        <BlockFooter key="none" className="ck-not-found">
+          {counts.size ? 'Nothing found' : field === 'tags' ? 'No tags yet. Add them in a recipe’s editor.' : 'No sources yet.'}
+        </BlockFooter>
+      ),
+    ];
+  } else if (field === 'name') {
+    body = [
+      <List key="words" strongIos insetIos className="ck-smart-words">
+        <ListInput type="text" placeholder="Words in the name, like “chicken”" value={s.smart.name} maxlength={120} clearButton onInput={(e: { target: { value: string } }) => s.set({ name: e.target.value })} />
+      </List>,
+      <BlockFooter key="about">{s.smart.name.trim() ? `${recipeCount(count({ name: s.smart.name }))} with these words in their name.` : 'Recipes with these words in their name.'}</BlockFooter>,
+    ];
+  } else {
+    const choices: { label: string; patch: Partial<Smart>; on: boolean }[] =
+      field === 'time'
+        ? [15, 30, 45, 60, 120].map((m) => ({ label: `${minutesText(m)} or less`, patch: { maxMinutes: m }, on: s.smart.maxMinutes === m }))
+        : field === 'rating'
+          ? [2, 3, 4, 5].map((x) => ({ label: x === 5 ? '5 stars' : `${x}+ stars`, patch: { minRating: x }, on: s.smart.minRating === x }))
+          : (['never', 1, 3, 5] as const).map((m) => ({ label: ROW_TEXT.made({ ...emptySmart(), made: m }), patch: { made: m }, on: s.smart.made === m }));
+    body = (
+      <List key="choices" strongIos insetIos dividersIos className="ck-choices">
+        {choices.map((c) => (
+          choice({ key: c.label, label: c.label, count: count(c.patch), on: c.on, onClick: () => s.set(c.on ? ANY[field] : c.patch) })
+        ))}
+      </List>
+    );
+  }
+
+  return (
+    <Page name={`smart-filter-${field}`}>
+      <Navbar innerClassName="navbar-inner-centered-title">
+        <NavLeft backLink="Back" />
+        <NavTitle>{labelOf(field)}</NavTitle>
+        <NavRight>
+          {/* Any: this filter cleared, ✓ while it is (the recording's ✓ All) */}
+          <Link
+            className={`ck-smart-any${isAny ? ' ck-smart-any-on' : ''}`}
+            onClick={() => {
+              s.set(ANY[field]);
+              f7router?.back();
+            }}
+          >
+            {isAny && <Check size={16} strokeWidth={2.5} aria-hidden="true" />}
+            Any
+          </Link>
+        </NavRight>
+      </Navbar>
+      {body}
+    </Page>
+  );
+}
+
+const smartRoutes = [
+  { path: '/smart/', component: FiltersStep },
+  { path: '/smart/:field/', component: FilterStep },
+];
+
+/**
+ * Issue #69: a smart cookbook's filters, like a shop's Filter screen (the user's direction, from their screenshots and
+ * a recording): a full-screen popup (Cancel / Done; it stacks like Add Recipes) whose first page has one row per thing
+ * it can filter by, its name on the left and what's set on the right ("Any" until then); tapping a row slides in that
+ * filter's page (a Framework7 View inside the popup, as Shop this week's second step), every filter's the same way. A
+ * recipe goes in when it matches every row that's set, or any (All filters / Any filter, once two are set); under the
+ * rows, the recipes that do, live, as photo tiles. No name field (Rename does that; a new one's name is asked first).
+ * Done saves once a row is set. New Smart Cookbook and Edit Filters both open it.
  */
 export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onClosed }: Props) {
   const { recipes, settings } = useStore();
   const types = settings.recipeTypes;
+  const popup = useRef<{ el: HTMLElement | null }>({ el: null });
   const [smart, setSmart] = useState<Smart>(emptySmart());
-  const [picking, setPicking] = useState<Picking>(null);
-  // each time it opens, it starts from the cookbook as it is
+  const [round, setRound] = useState(0);
+  // the pages' View is there only while the popup is (Framework7 moves an open popup to the app's root): closed, it
+  // would put a second current page inside the page it's opened from
+  const [live, setLive] = useState(false);
+  // each time it opens, it starts from the cookbook as it is, on its first page
   useEffect(() => {
     if (!opened) return;
+    setLive(true);
     setSmart(cookbook?.smart ?? emptySmart());
-    setPicking(null);
+    setRound((n) => n + 1);
   }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const set = (patch: Partial<Smart>) => setSmart((s) => ({ ...s, ...patch }));
-  const any = hasFilters(smart);
-  const ready = any;
-  const matching = smartRecipes(smart, recipes, types);
-  const n = matching.length;
-  // every tag in use, A–Z, with how many recipes have it (Filter by Tag's rows)
-  const tagCounts = new Map<string, number>();
-  for (const r of recipes) for (const t of r.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
-  const tags = [...tagCounts].sort(([a], [b]) => a.localeCompare(b)).map(([tag, count]) => ({ tag, count }));
-
+  const ready = hasFilters(smart);
   const done = () => {
     if (!ready) return;
     const kept: Smart = { ...smart, name: smart.name.trim(), source: smart.source.trim() };
@@ -72,110 +318,35 @@ export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onC
     if (forType && cookbook?.smart?.forType === forType) kept.forType = forType;
     else delete kept.forType;
     onDone({ ...(cookbook ?? emptyCookbook(name || 'Smart cookbook', newId)), smart: kept });
+    if (popup.current.el) f7.popup.close(popup.current.el);
+  };
+  const value: FiltersState = {
+    title: cookbook ? 'Edit Filters' : 'Choose Filters',
+    smart,
+    set: (patch) => setSmart((s) => ({ ...s, ...patch })),
+    clear: () => setSmart(emptySmart()),
+    ready,
+    done,
+    recipes,
+    types,
   };
 
-  const words = (title: string, text: string, field: 'name' | 'source') =>
-    f7.dialog.prompt(text, title, (value: string) => set({ [field]: value.trim().slice(0, 120) }), () => undefined, smart[field]);
-
-  const menu: MenuItem[] =
-    picking === 'time'
-      ? [{ label: 'Any', checked: smart.maxMinutes === null, onClick: () => set({ maxMinutes: null }) }, ...TIMES.map((m) => ({ label: `${minutesText(m)} or less`, checked: smart.maxMinutes === m, onClick: () => set({ maxMinutes: m }) }))]
-      : picking === 'rating'
-        ? [{ label: 'Any', checked: smart.minRating === null, onClick: () => set({ minRating: null }) }, ...RATINGS.map((x) => ({ label: x === 5 ? '5 stars' : `${x}+ stars`, checked: smart.minRating === x, onClick: () => set({ minRating: x }) }))]
-        : picking === 'made'
-          ? [{ label: 'Any', checked: smart.made === null, onClick: () => set({ made: null }) }, ...MADE.map((m) => ({ label: ROW_TEXT.made({ ...smart, made: m }), checked: smart.made === m, onClick: () => set({ made: m }) }))]
-          : [];
-
-  const row = (title: string, text: string, onClick: () => void) => (
-    <ListItem key={title} link="#" title={title} after={text || 'Any'} className={text ? 'ck-smart-row-set' : undefined} onClick={onClick} />
-  );
-
   return (
-    <Popup className="ck-link-popup ck-smart-popup" opened={opened} onPopupClosed={onClosed} push swipeToClose="to-bottom" swipeHandler=".navbar">
-      <Page>
-        <Navbar innerClassName="navbar-inner-centered-title">
-          <NavLeft>
-            <Link popupClose>Cancel</Link>
-          </NavLeft>
-          <NavTitle>{cookbook ? 'Edit Filters' : 'Choose Filters'}</NavTitle>
-          <NavRight>
-            <Link popupClose={ready} onClick={done} className={`ck-nav-primary${ready ? '' : ' disabled'}`}>
-              Done
-            </Link>
-          </NavRight>
-        </Navbar>
-        {/* all the filters set (the default) or any of them: only once there are two */}
-        {filterCount(smart) > 1 && (
-          <Block key="match" className="ck-tags-match ck-smart-match">
-            <Segmented strong>
-              <Button active={smart.match === 'all'} onClick={() => set({ match: 'all' })}>
-                All filters
-              </Button>
-              <Button active={smart.match === 'any'} onClick={() => set({ match: 'any' })}>
-                Any filter
-              </Button>
-            </Segmented>
-          </Block>
-        )}
-        <List key="rows" strongIos insetIos dividersIos className="ck-smart-rows">
-          {row('Type', ROW_TEXT.type(smart, types), () => setPicking('type'))}
-          {row('Tags', ROW_TEXT.tags(smart), () => setPicking('tags'))}
-          {row('Name', ROW_TEXT.name(smart), () => words('Name Contains', 'Recipes with these words in their name.', 'name'))}
-          {row('Total time', ROW_TEXT.time(smart), () => setPicking('time'))}
-          {row('Rating', ROW_TEXT.rating(smart), () => setPicking('rating'))}
-          {row('Cooked', ROW_TEXT.made(smart), () => setPicking('made'))}
-          {row('Source', ROW_TEXT.source(smart), () => words('Source Contains', 'A site or a name, like “NYT”.', 'source'))}
-        </List>
-        {any && (
-          <List key="clear" strongIos insetIos className="ck-smart-clear">
-            <ListButton onClick={() => setSmart(emptySmart())}>Clear All</ListButton>
-          </List>
-        )}
-        {/* the recipes it will hold, live, as photo tiles (the user: show them, don't just count them) */}
-        <BlockFooter key="count" className="ck-smart-count">
-          {!any ? 'Set a filter to say which recipes go in it.' : n ? `${recipeCount(n)} now` : 'No recipes match yet. It fills itself as recipes change.'}
-        </BlockFooter>
-        {any && n > 0 && (
-          <Block key="matching" className="ck-smart-preview">
-            {matching.map((r) => (
-              <span key={r.id} className="ck-smart-tile">
-                {coverPhoto(r) ? (
-                  <span className="ck-smart-tile-photo ck-photo" style={photoStyle(coverPhoto(r))} aria-hidden="true" />
-                ) : (
-                  <span className="ck-smart-tile-photo ck-photo ck-photo-empty" aria-hidden="true">
-                    <ChefHat size={20} strokeWidth={1.5} />
-                  </span>
-                )}
-                <span className="ck-smart-tile-title">{r.title}</span>
-              </span>
-            ))}
-          </Block>
-        )}
-
-        <Menu key="menu" opened={menu.length > 0} onClosed={() => setPicking((p) => (p === 'type' || p === 'tags' ? p : null))} groups={[menu]} />
-        <TypeSheet
-          key="type-sheet"
-          opened={picking === 'type'}
-          title="Type"
-          types={types}
-          picked={smart.type}
-          clearLabel="Any"
-          not={smart.typeNot}
-          onNot={(typeNot) => set({ typeNot })}
-          onPick={(id) => set(id ? { type: id } : { type: null, typeNot: false })}
-          onClosed={() => setPicking(null)}
-        />
-        <TagFilterPopup
-          key="tags"
-          opened={picking === 'tags'}
-          tags={tags}
-          picked={smart.tags}
-          mode={smart.tagMode}
-          withNone
-          onDone={(picked, mode) => set({ tags: picked, tagMode: mode })}
-          onClosed={() => setPicking(null)}
-        />
-      </Page>
+    <Popup
+      ref={popup as never}
+      className="ck-link-popup ck-smart-popup"
+      opened={opened}
+      onPopupClosed={() => {
+        setLive(false);
+        onClosed();
+      }}
+      push
+      swipeToClose="to-bottom"
+      swipeHandler=".navbar"
+    >
+      <FiltersContext.Provider value={value}>
+        {(live || opened) && <View key={round} url="/smart/" routes={smartRoutes} iosSwipeBack={false} className="ck-smart-view" />}
+      </FiltersContext.Provider>
     </Popup>
   );
 }

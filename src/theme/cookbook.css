@@ -616,10 +616,6 @@ html.ios .searchbar {
   width: 36px; height: 5px; margin: 6px auto 0; border-radius: 9999px; background-color: var(--ck-strong);
 }
 
-/* issue #69, a smart cookbook's Type: Is / Is not above the tiles, lined up with them */
-.ck-type-not { padding: 4px var(--ck-sheet-inset) 12px; }
-.ck-type-not .segmented { width: auto; display: inline-flex; }
-.ck-type-not .segmented .button { padding: 0 16px; }
 .ck-type-tile.ck-type-tile-on { box-shadow: inset 0 0 0 2px var(--ck-accent); background-color: var(--ck-surface); }
 .ck-type-tile.ck-type-tile-on .ck-icon { color: var(--ck-accent-ink); }
 
@@ -917,6 +913,14 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
    under them, the recipes that match as photo tiles, three to a row */
 .list.ck-smart-rows .ck-smart-row-set .item-after { color: var(--ck-fg); }
 .list.ck-smart-clear { margin-top: 12px; }
+/* a filter's page (slid in from its row): its choices as one list, ✓ (Tomato ink) on the left of the picked ones, a
+   type's icon after it, how many recipes each matches on the right; Any in the bar with ✓ while nothing is picked */
+.list.ck-choices .ck-choice-media { display: inline-flex; align-items: center; gap: 10px; }
+.list.ck-choices .ck-choice-check { color: var(--ck-accent-ink); }
+.list.ck-choices .ck-choice-space { display: inline-block; width: 18px; }
+.list.ck-choices .ck-choice-media .ck-icon { color: var(--ck-fg2); }
+.list.ck-choices .item-after { color: var(--ck-fg2); }
+.navbar .link.ck-smart-any { gap: 4px; }
 .block.ck-smart-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin: 8px 0 24px; }
 .ck-smart-tile { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .ck-smart-tile-photo { display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; }

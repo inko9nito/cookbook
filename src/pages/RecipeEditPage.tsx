@@ -5,7 +5,7 @@ import {
 } from 'framework7-react';
 import { Camera, ImagePlus, Trash2, Plus, ArrowUp, ArrowDown, Crop, Star, Globe } from 'lucide-react';
 import { useStore } from '../data/store';
-import Menu from '../components/ui/Menu';
+import TypeSheet from '../components/TypeSheet';
 import { emptyRecipe, isVideoLink, typeOf, newId, titleCase, withRaw, linkedRecipe, recipeNamed, type Ingredient, type Photo, type Recipe, type Step } from '../lib/recipe';
 import { parseLine, isHeaderLine, headerText, pastedLines, isStepLabel, stepText } from '../lib/ingredients';
 import IngredientSheet from '../components/IngredientSheet';
@@ -728,19 +728,19 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
 
       {/* Recipe info */}
       <BlockTitle key="info-title" medium>Recipe info</BlockTitle>
-      {/* issue #69: one type (Soup, Dessert…) from the user's list, picked from a menu */}
+      {/* issue #69: one type (Soup, Dessert…) from the user's list, picked from tiles in a sheet */}
       <List key="type" className="ck-fields ck-type-field">
         <ListItem link="#" title="Type" after={recipeType?.name ?? 'None'} onClick={() => setTypeOpen(true)} />
       </List>
-      <Menu
-        key="type-menu"
+      <TypeSheet
+        key="type-sheet"
         opened={typeOpen}
-        onClosed={() => setTypeOpen(false)}
         title="Type"
-        groups={[
-          [{ label: 'None', checked: !recipeType, onClick: () => set({ type: undefined }) }],
-          settings.recipeTypes.map((t) => ({ label: t.name, checked: recipeType?.id === t.id, onClick: () => set({ type: t.id }) })),
-        ]}
+        types={settings.recipeTypes}
+        picked={recipeType?.id ?? null}
+        clearLabel="Remove"
+        onPick={(id) => set({ type: id ?? undefined })}
+        onClosed={() => setTypeOpen(false)}
       />
       <Block key="tags" className="ck-stack">
         <span className="ck-label">Tags</span>

@@ -8,6 +8,7 @@ import Menu from '../components/ui/Menu';
 import { useAccount, useStore } from '../data/store';
 import { NO_TYPE, SORT_LABELS, SortKey, sortRecipes, typeOf } from '../lib/recipe';
 import TagFilterPopup from '../components/TagFilterPopup';
+import TypeSheet from '../components/TypeSheet';
 import { inlineIcon, navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
 import { useAtTop } from '../components/ui/atTop';
@@ -65,6 +66,13 @@ export default function RecipesPage({ f7router }: Props) {
   const typeCounts = new Map<string, number>();
   for (const r of recipes) if (ofType(r)) for (const t of r.tags) typeCounts.set(t, (typeCounts.get(t) ?? 0) + 1);
   const tagChoices = [...new Set([...typeCounts.keys(), ...tags])].sort().map((tag) => ({ tag, count: typeCounts.get(tag) ?? 0 }));
+  // and the Type sheet counts the recipes of each type among those the tags show
+  const typeCountsShown = new Map<string, number>();
+  for (const r of recipes) {
+    if (!hasTags(r)) continue;
+    const id = typeOf(r, types)?.id ?? NO_TYPE;
+    typeCountsShown.set(id, (typeCountsShown.get(id) ?? 0) + 1);
+  }
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
@@ -224,16 +232,18 @@ export default function RecipesPage({ f7router }: Props) {
           SortKey.options.map((k) => ({ label: SORT_LABELS[k], checked: k === sort, onClick: () => setSort(k) })),
         ]}
       />
-      {/* issue #69: Type ▾ (one at a time) and Tags ▾ (several, any or all) */}
-      <Menu
-        key="type-menu"
+      {/* issue #69: Type ▾ (tiles in a sheet, one at a time) and Tags ▾ (several, any or all) */}
+      <TypeSheet
+        key="type-sheet"
         opened={typeOpen}
+        title="Recipe type"
+        types={types}
+        picked={filterType}
+        counts={typeCountsShown}
+        noTypeTile
+        clearLabel="Show all"
+        onPick={setType}
         onClosed={() => setTypeOpen(false)}
-        groups={[
-          [{ label: 'All types', checked: !filterType, onClick: () => setType(null) }],
-          types.map((t) => ({ label: t.name, checked: filterType === t.id, onClick: () => setType(t.id) })),
-          [{ label: 'No type', checked: filterType === NO_TYPE, onClick: () => setType(NO_TYPE) }],
-        ]}
       />
       <TagFilterPopup
         key="tags-popup"

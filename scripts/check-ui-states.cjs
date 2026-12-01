@@ -499,14 +499,26 @@ async function swipeLeft(ctx, page, locator) {
   const tagsDone = async () => {
     await page.locator(`${TAGS_POP} .navbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
   };
-  await step('02-recipes-type-menu', async () => {
+  // Type ▾ opens the types as tiles in a sheet (the user's direction, like their banking app's More sheet): each its
+  // icon, name and how many recipes; No type last; Show all only once one is picked
+  const TYPE_SHEET = '.sheet-modal.ck-type-sheet.modal-in';
+  const pickType = async (name) => {
+    await page.locator(`${TYPE_SHEET} .ck-type-tile`, { hasText: name }).first().tap(); await page.waitForTimeout(700);
+  };
+  const showAllTypes = async () => {
+    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(700);
+    await page.locator(`${TYPE_SHEET} .toolbar a`, { hasText: 'Show all' }).tap(); await page.waitForTimeout(700);
+  };
+  await step('02-recipes-type-sheet', async () => {
     if ((await filterButtons()).join('|') !== 'Type|Tags') throw new Error(`the filter buttons read ${(await filterButtons()).join(', ')}`);
-    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(500);
-    const rows = (await page.locator(MENU_ROW).allTextContents()).map((r) => r.trim());
-    if (rows[0] !== 'All types' || rows[1] !== 'Meat and poultry' || rows[rows.length - 1] !== 'No type' || rows.length !== 13) throw new Error(`the Type menu offers ${rows.join(', ')}`);
+    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(700);
+    const tiles = await page.locator(`${TYPE_SHEET} .ck-type-tile`).evaluateAll((ts) => ts.map((t) => `${t.querySelector('.ck-type-tile-name').textContent}:${t.querySelector('.ck-type-tile-count').textContent}:${!!t.querySelector('svg')}`));
+    if (tiles.length !== 12 || tiles[0] !== 'Meat and poultry:4 recipes:true' || tiles[11] !== 'No type:None yet:true' || !tiles.includes('Sides:1 recipe:true')) throw new Error(`the tiles read ${tiles.join(', ')}`);
+    if (await page.locator(`${TYPE_SHEET} .toolbar a`, { hasText: 'Show all' }).count()) throw new Error('Show all shows with no type picked');
   });
   await step('02a-recipes-type-picked', async () => {
-    await page.locator(MENU_ROW, { hasText: 'Meat and poultry' }).tap(); await page.waitForTimeout(600);
+    await pickType('Meat and poultry');
+    if (await page.locator(TYPE_SHEET).count()) throw new Error('the sheet stays open after picking');
     if ((await shownCards()) !== 4) throw new Error(`Meat and poultry shows ${await shownCards()} recipes, expected 4`);
     if ((await filterButtons()).join('|') !== 'Meat and poultry*|Tags') throw new Error(`the buttons read ${(await filterButtons()).join(', ')}`);
   });
@@ -556,8 +568,7 @@ async function swipeLeft(ctx, page, locator) {
   await page.waitForTimeout(1200);
   // clearing: All types, and Clear tags in the popup
   await step('02e-filters-cleared', async () => {
-    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(500);
-    await page.locator(MENU_ROW, { hasText: 'All types' }).tap(); await page.waitForTimeout(500);
+    await showAllTypes();
     await page.locator(`${CUR} .ck-filter-button`).nth(1).tap(); await page.waitForTimeout(700);
     await page.locator(`${TAGS_POP} .ck-clear-row`).tap();
     await tagsDone();
@@ -570,13 +581,15 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(MENU_ROW, { hasText: 'Edit' }).first().tap(); await page.waitForTimeout(900);
     const row = page.locator(`${CUR} .ck-type-field .item-link`);
     if (!(await row.textContent()).includes('Sides')) throw new Error(`the Type row reads "${await row.textContent()}"`);
-    await row.scrollIntoViewIfNeeded(); await row.tap(); await page.waitForTimeout(500);
-    const checked = await page.locator('.popover.modal-in .ck-menu-check svg').count();
-    await page.locator(MENU_ROW, { hasText: 'Dessert' }).tap(); await page.waitForTimeout(400);
+    await row.scrollIntoViewIfNeeded(); await row.tap(); await page.waitForTimeout(700);
+    const picked = (await page.locator(`${TYPE_SHEET} .ck-type-tile.ck-type-tile-on`).allTextContents()).map((t) => t.trim());
+    if (await page.locator(`${TYPE_SHEET} .ck-type-tile`, { hasText: 'No type' }).count()) throw new Error('the editor offers a No type tile');
+    await page.screenshot({ path: path.join(OUT, '02f-editor-type-sheet.png') });
+    await pickType('Dessert');
     if (!(await row.textContent()).includes('Dessert')) throw new Error(`picked Dessert, the row reads "${await row.textContent()}"`);
     const tagChips = await page.locator(`${CUR} .ck-stack .ck-chips .chip`).allTextContents();
     if (tagChips.some((t) => /^(Soup|Side|Dessert|Snack)$/.test(t.trim()))) throw new Error(`course words are still tags: ${tagChips.join(', ')}`);
-    if (checked !== 1) throw new Error(`the Type menu shows ${checked} ✓`);
+    if (picked.join() !== 'Sides') throw new Error(`the sheet rings ${picked.join(', ') || 'nothing'}, not Sides`);
   });
   await step('02g-recipe-type-chip', async () => {
     await page.locator(`${CUR} .navbar a`, { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
@@ -585,8 +598,7 @@ async function swipeLeft(ctx, page, locator) {
     await chip.scrollIntoViewIfNeeded(); await chip.tap(); await page.waitForTimeout(1200);
     const note = (await page.locator(`#view-recipes .page-current .ck-count`).textContent()).trim();
     if (note !== '1 of 6 recipes · Dessert · Newest first') throw new Error(`the type chip opened Recipes with "${note}"`);
-    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(500);
-    await page.locator(MENU_ROW, { hasText: 'All types' }).tap(); await page.waitForTimeout(500);
+    await showAllTypes();
   });
   await step('03-sort-sheet', async () => {
     await page.locator('.view-main .navbar a[aria-label="Sort recipes"]').tap();

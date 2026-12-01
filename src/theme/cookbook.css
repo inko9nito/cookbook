@@ -596,6 +596,23 @@ html.ios .searchbar {
   --f7-toolbar-height: calc(var(--ck-sheet-inset) + 24px + 8px);
 }
 
+/* ── Type sheet (issue #69, from the user's banking app's More sheet): the types as soft tiles, three to a row, each
+   its icon over its name; the picked one ringed in Tomato. Room at the bottom for the home indicator. ── */
+.ck-type-tiles {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  padding: 4px var(--ck-sheet-inset) calc(var(--ck-sheet-inset) + var(--f7-safe-area-bottom));
+}
+.link.ck-type-tile, .ck-type-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 96px;
+  padding: 12px 6px; border-radius: 16px; background-color: var(--ck-soft); color: var(--ck-fg); text-align: center;
+  box-shadow: inset 0 0 0 2px transparent;
+}
+.ck-type-tile .ck-icon { color: var(--ck-fg2); }
+.ck-type-tile-name { font-size: 14px; font-weight: 600; line-height: 1.2; }
+.ck-type-tile-count { font-size: 12px; color: var(--ck-fg2); } /* --ck-muted is too faint on the soft tile */
+.ck-type-tile.ck-type-tile-on { box-shadow: inset 0 0 0 2px var(--ck-accent); background-color: var(--ck-surface); }
+.ck-type-tile.ck-type-tile-on .ck-icon { color: var(--ck-accent-ink); }
+
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */
 .stepper.ck-stepper { gap: 10px; }
 .stepper.ck-stepper .stepper-button-minus,

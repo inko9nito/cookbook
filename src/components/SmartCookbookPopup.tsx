@@ -68,7 +68,7 @@ const ANY: Record<Field, Partial<Smart>> = {
   source: { source: '' },
 };
 
-/** The first page: one row per filter, "Any" until set; All / Any filter; Clear All; the recipes that match, live. */
+/** The first page: one row per rule, "Any" until set; All / Any rule; Clear All; the recipes that match, live. */
 function FiltersStep({ f7router }: { f7router?: { navigate: (url: string) => void } }) {
   const s = useFilters();
   const matching = smartRecipes(s.smart, s.recipes, s.types);
@@ -87,15 +87,15 @@ function FiltersStep({ f7router }: { f7router?: { navigate: (url: string) => voi
           </Link>
         </NavRight>
       </Navbar>
-      {/* all the filters set (the default) or any of them: only once there are two */}
+      {/* all the rules set (the default) or any of them: only once there are two */}
       {filterCount(s.smart) > 1 && (
         <Block key="match" className="ck-tags-match ck-smart-match">
           <Segmented strong>
             <Button active={s.smart.match === 'all'} onClick={() => s.set({ match: 'all' })}>
-              All filters
+              All rules
             </Button>
             <Button active={s.smart.match === 'any'} onClick={() => s.set({ match: 'any' })}>
-              Any filter
+              Any rule
             </Button>
           </Segmented>
         </Block>
@@ -113,7 +113,7 @@ function FiltersStep({ f7router }: { f7router?: { navigate: (url: string) => voi
       )}
       {/* the recipes it will hold, live, as photo tiles (the user: show them, don't just count them) */}
       <BlockFooter key="count" className="ck-smart-count">
-        {!any ? 'Set a filter to say which recipes go in it.' : n ? `${recipeCount(n)} now` : 'No recipes match yet. It fills itself as recipes change.'}
+        {!any ? 'Set a rule to say which recipes go in it.' : n ? `${recipeCount(n)} now` : 'No recipes match yet. It fills itself as recipes change.'}
       </BlockFooter>
       {any && n > 0 && (
         <Block key="matching" className="ck-smart-preview">
@@ -285,13 +285,13 @@ const smartRoutes = [
 ];
 
 /**
- * Issue #69: a smart cookbook's filters, like a shop's Filter screen (the user's direction, from their screenshots and
+ * Issue #69: a smart cookbook's rules (the user's word), laid out like a shop's Filter screen (the user's direction, from their screenshots and
  * a recording): a full-screen popup (Cancel / Done; it stacks like Add Recipes) whose first page has one row per thing
  * it can filter by, its name on the left and what's set on the right ("Any" until then); tapping a row slides in that
  * filter's page (a Framework7 View inside the popup, as Shop this week's second step), every filter's the same way. A
- * recipe goes in when it matches every row that's set, or any (All filters / Any filter, once two are set); under the
+ * recipe goes in when it matches every row that's set, or any (All rules / Any rule, once two are set); under the
  * rows, the recipes that do, live, as photo tiles. No name field (Rename does that; a new one's name is asked first).
- * Done saves once a row is set. New Smart Cookbook and Edit Filters both open it.
+ * Done saves once a row is set. New Smart Cookbook and Edit Rules both open it.
  */
 export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onClosed }: Props) {
   const { recipes, settings } = useStore();
@@ -321,7 +321,7 @@ export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onC
     if (popup.current.el) f7.popup.close(popup.current.el);
   };
   const value: FiltersState = {
-    title: cookbook ? 'Edit Filters' : 'Choose Filters',
+    title: cookbook ? 'Edit Rules' : 'Choose Rules',
     smart,
     set: (patch) => setSmart((s) => ({ ...s, ...patch })),
     clear: () => setSmart(emptySmart()),

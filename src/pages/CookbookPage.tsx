@@ -148,7 +148,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
       </Page>
     );
   }
-  // issue #69: a smart cookbook fills itself from its filters: no adding, sections or Organize, and no manual order
+  // issue #69: a smart cookbook fills itself from its rules: no adding, sections or Organize, and no manual order
   const smart = book.smart;
   const types = settings.recipeTypes;
   // something for Organize to order: recipes, or sections to move
@@ -334,7 +334,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
           <h1 className="ck-book-hero-title">
             <WithLastWord text={name}>
               {/* issue #69: a smart cookbook's sparkle, right after its name (as Apple marks a smart playlist with an icon,
-                  not a word); tapping it says what it is and what fills it, with Edit Filters */}
+                  not a word); tapping it says what it is and what fills it, with Edit Rules */}
               {smart && (
                 <Link iconOnly className="ck-smart-about" onClick={() => setAboutOpen(true)} aria-label="Smart cookbook: what fills it">
                   <Sparkles size={22} strokeWidth={2} aria-hidden="true" />
@@ -386,9 +386,9 @@ export default function CookbookPage({ f7route, f7router }: Props) {
 
       {!hasAny && (
         <Block key="empty" className="ck-list-state">
-          <p className="ck-note">{smart ? 'No recipes match its filters yet.' : section ? 'No recipes in this section yet.' : 'No recipes in this cookbook yet.'}</p>
+          <p className="ck-note">{smart ? 'No recipes match its rules yet.' : section ? 'No recipes in this section yet.' : 'No recipes in this cookbook yet.'}</p>
           <Button round fill className="ck-main ck-inline-button" onClick={() => (smart ? setEditingFilters(true) : setAdding(true))}>
-            {smart ? 'Edit filters' : 'Add recipes'}
+            {smart ? 'Edit rules' : 'Add recipes'}
           </Button>
         </Block>
       )}
@@ -448,7 +448,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         groups={[
           // the user's order and words (#39); Add Recipes is the bar's +
           [
-            !!smart && { label: 'Edit Filters', icon: ListFilter, onClick: () => setEditingFilters(true) },
+            !!smart && { label: 'Edit Rules', icon: ListFilter, onClick: () => setEditingFilters(true) },
             !uncategorized && { label: 'Rename', icon: Pencil, onClick: rename },
             !section && { label: 'Edit Cover', icon: ImageIcon, onClick: () => setChoosingCover(true) },
           ],
@@ -464,8 +464,8 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         key="about-menu"
         opened={aboutOpen}
         onClosed={() => setAboutOpen(false)}
-        title={smart ? `Smart cookbook. It fills itself with every recipe that matches its filters: ${smartText(smart, types)}.` : undefined}
-        groups={[[{ label: 'Edit Filters', icon: ListFilter, onClick: () => setEditingFilters(true) }]]}
+        title={smart ? `Smart cookbook. It fills itself with every recipe that matches its rules: ${smartText(smart, types)}.` : undefined}
+        groups={[[{ label: 'Edit Rules', icon: ListFilter, onClick: () => setEditingFilters(true) }]]}
       />
       <Menu
         key="sort-menu"

@@ -14,7 +14,7 @@ import { inlineIcon, navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
 import { useAtTop } from '../components/ui/atTop';
 import RecipeCard from '../components/ui/RecipeCard';
-import { CountSkeleton, FilterButtonsSkeleton, RecipeGridSkeleton } from '../components/ui/Skeletons';
+import { FilterButtonsSkeleton, RecipeGridSkeleton } from '../components/ui/Skeletons';
 import { searchByTitle, searchWords } from '../lib/search';
 import { MAX_READ_IMAGES } from '../lib/read-recipe';
 import CookingFab from '../components/CookingFab';
@@ -76,8 +76,6 @@ export default function RecipesPage({ f7router }: Props) {
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
-  const plural = (n: number) => `${n} ${n === 1 ? 'recipe' : 'recipes'}`;
-  const countText = words.length || filterType || tags.length ? `${found.length} of ${plural(recipes.length)}` : `${plural(recipes.length)} · ${SORT_LABELS[sort]}`;
   // no recipes at all (issue #118): only the title and + stay; search, chips, the count and sort go until there's one
   const empty = !loading && !loadError && !recipes.length;
 
@@ -121,17 +119,12 @@ export default function RecipesPage({ f7router }: Props) {
               onSearchbarSearch={(_sb, q) => setQuery(String(q ?? ''))}
               onSearchbarClear={() => setQuery('')}
             />
-            {/* issue #35: until the recipes arrive, grey placeholders stand in for the filter buttons and the count; if they
-                can't be loaded, there are none */}
+            {/* issue #35: until the recipes arrive, grey placeholders stand in for the filter buttons; if they can't be
+                loaded, there are none. No count line: the type tiles and the tags count their recipes (the user's call) */}
             {!loadError && (
               <div className="ck-chips ck-chips-scroll">
                 {loading ? (
-                  <>
-                    <FilterButtonsSkeleton />
-                    <span className="ck-count ck-row-count">
-                      <CountSkeleton text="280 recipes" />
-                    </span>
-                  </>
+                  <FilterButtonsSkeleton />
                 ) : (
                   <>
                     {/* issue #69: GitHub's filter buttons: each opens its choices, and says what's picked (filled when on) */}
@@ -145,10 +138,6 @@ export default function RecipesPage({ f7router }: Props) {
                       <span className="chip-label">{tagsName || 'Tags'}</span>
                       <ChevronDown {...inlineIcon} aria-hidden="true" />
                     </Link>
-                    {/* the count at the row's right, so the recipes start higher (the user's direction): "280 recipes ·
-                        Newest first", or with a search or a filter how many of all of them show ("12 of 280 recipes";
-                        the buttons say what the filter is) */}
-                    <span className="ck-count ck-row-count ck-note">{countText}</span>
                   </>
                 )}
               </div>

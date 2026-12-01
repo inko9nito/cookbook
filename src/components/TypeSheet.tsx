@@ -66,7 +66,7 @@ export default function TypeSheet({ opened, title, types, picked, counts, noType
                 onClick={() => onPick(id)}
                 aria-pressed={picked === id}
               >
-                <Icon size={22} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />
+                <Icon size={24} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />
                 <span className="ck-type-tile-name">{name}</span>
                 {counts && <span className="ck-type-tile-count">{n ? `${n} ${n === 1 ? 'recipe' : 'recipes'}` : 'None yet'}</span>}
               </Link>

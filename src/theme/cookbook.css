@@ -599,16 +599,16 @@ html.ios .searchbar {
 /* ── Type sheet (issue #69, from the user's banking app's More sheet): the types as soft tiles, three to a row, each
    its icon over its name; the picked one ringed in Tomato. Room at the bottom for the home indicator. ── */
 .ck-type-tiles {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start;
   padding: 4px var(--ck-sheet-inset) calc(var(--ck-sheet-inset) + var(--f7-safe-area-bottom));
 }
 .link.ck-type-tile, .ck-type-tile {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; min-height: 64px;
-  padding: 8px 4px; border-radius: 14px; background-color: var(--ck-soft); color: var(--ck-fg); text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-height: 72px;
+  padding: 12px 6px; border-radius: 14px; background-color: var(--ck-soft); color: var(--ck-fg); text-align: center;
   box-shadow: inset 0 0 0 2px transparent;
 }
 .ck-type-tile .ck-icon { color: var(--ck-fg2); }
-.ck-type-tile-name { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.ck-type-tile-name { font-size: 13px; font-weight: 600; line-height: 1.2; }
 .ck-type-tile-count { font-size: 11px; color: var(--ck-fg2); } /* --ck-muted is too faint on the soft tile */
 /* the sheet's grabber, like cook mode's card: it swipes down to close. It sits in the header's top margin (Framework7
    pins the header to the sheet's top), so the title stays 24px from the edge (#55) */

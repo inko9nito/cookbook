@@ -14,7 +14,8 @@ const EFFECT = 'wave' as const;
 
 // made-up titles of different lengths, so the grey lines aren't all the same width
 const TITLES = ['Roast chicken with lemon', 'Tomato soup', 'Weeknight beef tacos', 'Banana bread', 'Green curry with tofu', 'Pancakes'];
-const CHIP_WIDTHS = ['44px', '84px', '70px', '92px', '64px'];
+// issue #69: Recipes' Type ▾ and Tags ▾ buttons, not a row of chips
+const FILTER_WIDTHS = ['84px', '84px'];
 
 /** A recipe tile still loading: the square photo, a title and a time. */
 export function RecipeCardSkeleton({ title = TITLES[0] }: { title?: string }) {
@@ -43,10 +44,10 @@ export function RecipeGridSkeleton({ count = 6 }: { count?: number }) {
 }
 
 /** The tag chips still loading: grey pills where the chips go. */
-export function ChipsSkeleton() {
+export function FilterButtonsSkeleton() {
   return (
     <>
-      {CHIP_WIDTHS.map((w, i) => (
+      {FILTER_WIDTHS.map((w, i) => (
         <SkeletonBlock key={i} tag="span" className="ck-skeleton-chip" width={w} effect={EFFECT} aria-hidden="true" />
       ))}
     </>

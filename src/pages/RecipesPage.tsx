@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Page, Navbar, NavTitle, NavRight, Subnavbar, Link, Searchbar,
-  Block, BlockFooter, Chip, Button,
+  Block, BlockFooter, Button,
 } from 'framework7-react';
-import { ArrowUpDown, Plus, Soup, Link2, Camera, PenLine } from 'lucide-react';
+import { ArrowUpDown, Plus, Soup, Link2, Camera, PenLine, ChevronDown } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import { useAccount, useStore } from '../data/store';
-import { COURSES, SORT_LABELS, SortKey, sortRecipes } from '../lib/recipe';
-import { navIcon } from '../components/ui/icons';
+import { NO_TYPE, SORT_LABELS, SortKey, sortRecipes, typeOf } from '../lib/recipe';
+import TagFilterPopup from '../components/TagFilterPopup';
+import { inlineIcon, navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
 import { useAtTop } from '../components/ui/atTop';
 import RecipeCard from '../components/ui/RecipeCard';
@@ -23,7 +24,9 @@ const label = (t: string) => t[0].toUpperCase() + t.slice(1);
 type Props = { f7router?: { navigate: (url: string, options?: { props?: Record<string, unknown> }) => void } };
 
 export default function RecipesPage({ f7router }: Props) {
-  const { recipes, loading, loadError, reload, sort, setSort, settings, settingsReady, setFilter } = useStore();
+  const { recipes, loading, loadError, reload, sort, setSort, settings, setFilter, changeSettings } = useStore();
+  const [typeOpen, setTypeOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   // issue #17: + asks how: from a link (#15), from photos or screenshots (picked here, read in the editor), or type it in
   const [newOpen, setNewOpen] = useState(false);
@@ -38,35 +41,27 @@ export default function RecipesPage({ f7router }: Props) {
   // issue #15: + → From a link opens its own screen (FromLinkPopup): paste the copied link there, or type one in
   const readLink = (url: string) => f7router?.navigate('/recipe/new/', { props: { scanUrl: url } });
 
-  // R2: a chip for every tag in use, the course types first (in meal order), then the rest A–Z
-  const used = new Set(recipes.flatMap((r) => r.tags));
-  const allTags = [...COURSES.filter((t) => used.has(t)), ...[...used].filter((t) => !COURSES.includes(t)).sort()];
-  // the remembered filter, minus tags no recipe has any more
-  const tags = settings.filterTags.filter((t) => used.has(t));
+  // Issue #69: filtered like GitHub's issues, by its type (one at a time) and its tags (several, any or all of them).
+  // R2: the filter is remembered; tags no recipe has any more, and a type that was deleted, drop out of it.
+  const types = settings.recipeTypes;
+  const tagCounts = new Map<string, number>();
+  for (const r of recipes) for (const t of r.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+  const allTags = [...tagCounts.keys()].sort().map((tag) => ({ tag, count: tagCounts.get(tag) ?? 0 }));
+  const tags = settings.filterTags.filter((t) => tagCounts.has(t));
   const matchAny = settings.filterMode === 'any';
-  // issue #175: the picked chips come first, right after All, so a filter left on is in sight (one off to the right of
-  // the row hid new recipes, which have no tags). The order is set when the page shows (opening it, coming back to it),
-  // never on a tap, so a chip doesn't move under the finger.
-  const picked = useRef(tags);
-  picked.current = tags;
-  const [front, setFront] = useState<string[]>([]);
-  const putPickedFirst = () => setFront(picked.current);
-  // and once the recipes and the remembered filter have come (the page shows before them)
-  useEffect(() => {
-    if (settingsReady && !loading) putPickedFirst();
-  }, [settingsReady, loading]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chips = [...allTags.filter((t) => front.includes(t)), ...allTags.filter((t) => !front.includes(t))];
-  // the filter named in the count: "Phase 1", "Phase 1 or Gundry" (any tag), "Phase 1 and Gundry" (all tags), "3 tags"
-  const filterName = tags.length > 2 ? `${tags.length} tags${matchAny ? ' (any)' : ''}` : tags.map(label).join(matchAny ? ' or ' : ' and ');
+  const filterType = settings.filterType === NO_TYPE || types.some((t) => t.id === settings.filterType) ? settings.filterType : null;
+  const typeName = filterType === NO_TYPE ? 'No type' : types.find((t) => t.id === filterType)?.name;
+  const ofType = (r: (typeof recipes)[number]) => !filterType || (filterType === NO_TYPE ? !typeOf(r, types) : typeOf(r, types)?.id === filterType);
+  const hasTags = (r: (typeof recipes)[number]) => !tags.length || (matchAny ? tags.some((t) => r.tags.includes(t)) : tags.every((t) => r.tags.includes(t)));
+  // the tags named in the button and the count: "Quick", "Quick or Holiday" (any), "Quick and Holiday" (all), "3 tags"
+  const tagsName = tags.length > 2 ? `${tags.length} tags` : tags.map(label).join(matchAny ? ' or ' : ' and ');
+  const filterName = [typeName, tags.length > 2 ? `${tagsName}${matchAny ? ' (any)' : ' (all)'}` : tagsName].filter(Boolean).join(' · ');
+  const setType = (filterType: string | null) => changeSettings({ filterType });
 
-  const shown = sortRecipes(
-    recipes.filter((r) => !tags.length || (matchAny ? tags.some((t) => r.tags.includes(t)) : tags.every((t) => r.tags.includes(t)))),
-    sort,
-  );
+  const shown = sortRecipes(recipes.filter((r) => ofType(r) && hasTags(r)), sort);
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
-  const toggleTag = (t: string) => setFilter(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
   // no recipes at all (issue #118): only the title and + stay; search, chips, the count and sort go until there's one
   const empty = !loading && !loadError && !recipes.length;
 
@@ -79,8 +74,6 @@ export default function RecipesPage({ f7router }: Props) {
       hideNavbarOnScroll
       withSubnavbar={!empty}
       onPageInit={onPageInit}
-      onPageBeforeIn={putPickedFirst}
-      onPageTabShow={putPickedFirst}
       onPageAfterIn={showTabbar}
     >
       {/* issue #85: back to tucked-away cook mode; part of the page, so it slides with it */}
@@ -120,10 +113,15 @@ export default function RecipesPage({ f7router }: Props) {
                   <ChipsSkeleton />
                 ) : (
                   <>
-                    <Chip text="All" className={`ck-chip ${tags.length === 0 ? 'ck-chip-on' : ''}`} onClick={() => setFilter([])} />
-                    {chips.map((t) => (
-                      <Chip key={t} text={label(t)} className={`ck-chip ${tags.includes(t) ? 'ck-chip-on' : ''}`} onClick={() => toggleTag(t)} />
-                    ))}
+                    {/* issue #69: GitHub's filter buttons: each opens its choices, and says what's picked (filled when on) */}
+                    <Link noLinkClass className={`chip ck-chip ck-filter-button ${filterType ? 'ck-chip-on' : ''}`} onClick={() => setTypeOpen(true)} aria-label={`Type: ${typeName ?? 'all types'}`}>
+                      <span className="chip-label">{typeName ?? 'Type'}</span>
+                      <ChevronDown {...inlineIcon} aria-hidden="true" />
+                    </Link>
+                    <Link noLinkClass className={`chip ck-chip ck-filter-button ${tags.length ? 'ck-chip-on' : ''}`} onClick={() => setTagsOpen(true)} aria-label={`Tags: ${tagsName || 'any'}`}>
+                      <span className="chip-label">{tagsName || 'Tags'}</span>
+                      <ChevronDown {...inlineIcon} aria-hidden="true" />
+                    </Link>
                   </>
                 )}
               </div>
@@ -153,8 +151,8 @@ export default function RecipesPage({ f7router }: Props) {
             <span className="ck-note">
               {/* "6 recipes", or with a search or a filter how many of all of them show ("15 of 82 recipes"), the
                   filter named (issue #175) */}
-              {words.length || tags.length ? `${found.length} of ${recipes.length}` : recipes.length} {recipes.length === 1 ? 'recipe' : 'recipes'}
-              {tags.length > 0 && ` · ${filterName}`} · {SORT_LABELS[sort]}
+              {words.length || filterName ? `${found.length} of ${recipes.length}` : recipes.length} {recipes.length === 1 ? 'recipe' : 'recipes'}
+              {filterName && ` · ${filterName}`} · {SORT_LABELS[sort]}
             </span>
           )}
         </Block>
@@ -218,13 +216,27 @@ export default function RecipesPage({ f7router }: Props) {
         onClosed={() => setSortOpen(false)}
         groups={[
           SortKey.options.map((k) => ({ label: SORT_LABELS[k], checked: k === sort, onClick: () => setSort(k) })),
-          tags.length > 1
-            ? [
-                { label: 'Recipes with all the tags', checked: !matchAny, onClick: () => setFilter(tags, 'all') },
-                { label: 'Recipes with any of the tags', checked: matchAny, onClick: () => setFilter(tags, 'any') },
-              ]
-            : [],
         ]}
+      />
+      {/* issue #69: Type ▾ (one at a time) and Tags ▾ (several, any or all) */}
+      <Menu
+        key="type-menu"
+        opened={typeOpen}
+        onClosed={() => setTypeOpen(false)}
+        groups={[
+          [{ label: 'All types', checked: !filterType, onClick: () => setType(null) }],
+          types.map((t) => ({ label: t.name, checked: filterType === t.id, onClick: () => setType(t.id) })),
+          [{ label: 'No type', checked: filterType === NO_TYPE, onClick: () => setType(NO_TYPE) }],
+        ]}
+      />
+      <TagFilterPopup
+        key="tags-popup"
+        opened={tagsOpen}
+        tags={allTags}
+        picked={tags}
+        mode={settings.filterMode}
+        onDone={(picked, mode) => setFilter(picked, mode)}
+        onClosed={() => setTagsOpen(false)}
       />
     </Page>
   );

@@ -18,6 +18,7 @@ type Row = {
   total_minutes: number;
   photos: Recipe['photos'];
   tags: string[];
+  recipe_type: string | null;
   ingredients: Recipe['ingredients'];
   steps: Recipe['steps'];
   notes: string;
@@ -43,6 +44,7 @@ export const fromRow = (r: Row): Recipe => ({
   minutes: r.total_minutes,
   photos: r.photos,
   tags: r.tags,
+  ...(r.recipe_type ? { type: r.recipe_type } : {}),
   ingredients: r.ingredients,
   steps: r.steps,
   notes: r.notes,
@@ -92,16 +94,16 @@ export async function saveRecipe(sql: Sql, owner: string, input: Recipe): Promis
   const [row] = await sql<Row>`
     INSERT INTO recipes (
       owner_id, id, title, source, source_url, servings, serving_size, prep_minutes, cook_minutes, total_minutes,
-      photos, tags, ingredients, steps, notes, rating, times_made, prepear_ids, last_made_at, created_at, updated_at
+      photos, tags, recipe_type, ingredients, steps, notes, rating, times_made, prepear_ids, last_made_at, created_at, updated_at
     ) VALUES (
       ${owner}, ${r.id}, ${r.title}, ${r.source}, ${r.sourceUrl ?? null}, ${r.servings}, ${r.servingSize}, ${r.prepMinutes},
-      ${r.cookMinutes}, ${r.minutes}, ${JSON.stringify(r.photos)}::jsonb, ${tags}::text[], ${JSON.stringify(r.ingredients)}::jsonb,
+      ${r.cookMinutes}, ${r.minutes}, ${JSON.stringify(r.photos)}::jsonb, ${tags}::text[], ${r.type ?? null}, ${JSON.stringify(r.ingredients)}::jsonb,
       ${JSON.stringify(r.steps)}::jsonb, ${r.notes}, ${r.rating}, ${r.timesMade}, ${r.prepearIds ?? []}::text[], ${r.lastMadeAt ?? null}, ${r.createdAt}, now()
     )
     ON CONFLICT (id) DO UPDATE SET
       title = EXCLUDED.title, source = EXCLUDED.source, source_url = EXCLUDED.source_url, servings = EXCLUDED.servings,
       serving_size = EXCLUDED.serving_size, prep_minutes = EXCLUDED.prep_minutes, cook_minutes = EXCLUDED.cook_minutes,
-      total_minutes = EXCLUDED.total_minutes, photos = EXCLUDED.photos, tags = EXCLUDED.tags,
+      total_minutes = EXCLUDED.total_minutes, photos = EXCLUDED.photos, tags = EXCLUDED.tags, recipe_type = EXCLUDED.recipe_type,
       ingredients = EXCLUDED.ingredients, steps = EXCLUDED.steps, notes = EXCLUDED.notes, rating = EXCLUDED.rating,
       times_made = EXCLUDED.times_made, prepear_ids = EXCLUDED.prepear_ids, last_made_at = EXCLUDED.last_made_at, updated_at = now()
     WHERE recipes.owner_id = EXCLUDED.owner_id

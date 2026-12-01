@@ -63,8 +63,10 @@ export const Recipe = z.object({
   lastMadeAt: z.string().nullable().optional(),
   /** Photos, the first is the cover (cards, the top of the recipe page). Empty: a grey chef-hat placeholder shows. */
   photos: z.array(Photo).max(30),
-  /** Course types (from COURSES) and the user's own tags, all lowercase */
+  /** The user's tags, all lowercase (the course words became types, issue #69) */
   tags: z.array(z.string().min(1).max(60)).max(60),
+  /** Issue #69: its type's id (Soup, Dessert…: at most one, from the user's list in settings); none when not set */
+  type: z.string().min(1).max(64).optional(),
   ingredients: z.array(Ingredient).max(400),
   steps: z.array(Step).max(200),
   notes: z.string().max(20000),
@@ -100,6 +102,55 @@ export function sortRecipes(list: Recipe[], sort: CookbookSort): Recipe[] {
   );
 }
 
+// ── Issue #69: recipe types ──
+
+/** A recipe type (Soup, Dessert…): each recipe has at most one. The list is the user's, kept in settings. */
+export const RecipeType = z.object({ id: z.string().min(1).max(64), name: z.string().trim().min(1).max(60) });
+export type RecipeType = z.infer<typeof RecipeType>;
+
+/** The types to start with (the user's list); a recipe keeps its type's id, so renaming one changes nothing on recipes. */
+export const DEFAULT_TYPES: RecipeType[] = [
+  { id: 'meat', name: 'Meat and poultry' },
+  { id: 'seafood', name: 'Seafood' },
+  { id: 'vegetarian', name: 'Vegetarian mains' },
+  { id: 'soup', name: 'Soup' },
+  { id: 'salad', name: 'Salad' },
+  { id: 'sides', name: 'Sides' },
+  { id: 'snacks', name: 'Snacks and bites' },
+  { id: 'sauces', name: 'Sauces and dressings' },
+  { id: 'bread', name: 'Bread' },
+  { id: 'dessert', name: 'Dessert' },
+  { id: 'drinks', name: 'Drinks' },
+];
+
+/** The Recipes filter for recipes without a type (or whose type was deleted). */
+export const NO_TYPE = 'none';
+
+/**
+ * The course tags that became types (#69), first match wins: the same list as the migration that converted the
+ * recipes already saved (…_recipe_types.sql). Used for recipes coming in with tags (Prepear's import).
+ */
+export const TAGS_TO_TYPES: [string[], string][] = [
+  [['soup', 'soups'], 'soup'],
+  [['salad', 'salads'], 'salad'],
+  [['side', 'sides', 'side dish', 'side dishes'], 'sides'],
+  [['snack', 'snacks', 'appetizer', 'appetizers'], 'snacks'],
+  [['sauce', 'sauces', 'dressing', 'dressings'], 'sauces'],
+  [['dessert', 'desserts'], 'dessert'],
+  [['drink', 'drinks'], 'drinks'],
+];
+
+/** A recipe's tags as a type and the tags left (the first course tag found becomes the type; its words leave the tags). */
+export function typeFromTags(tags: string[]): { type?: string; tags: string[] } {
+  const found = TAGS_TO_TYPES.find(([words]) => tags.some((t) => words.includes(t.toLowerCase())));
+  if (!found) return { tags };
+  return { type: found[1], tags: tags.filter((t) => !found[0].includes(t.toLowerCase())) };
+}
+
+/** A recipe's type, if it has one that's still in the list. */
+export const typeOf = (r: Pick<Recipe, 'type'>, types: RecipeType[]): RecipeType | undefined =>
+  r.type ? types.find((t) => t.id === r.type) : undefined;
+
 /**
  * App settings kept on the server, so they survive reinstalling.
  * R1: the recipe sort is remembered. R2: so is the last tag filter, matching all of the tags or any of them.
@@ -107,7 +158,12 @@ export function sortRecipes(list: Recipe[], sort: CookbookSort): Recipe[] {
 export const Settings = z.object({
   sort: SortKey.default('newest'),
   filterTags: z.array(z.string().max(60)).max(60).default([]),
-  filterMode: z.enum(['all', 'any']).default('all'),
+  /** issue #69: several tags show recipes with any of them unless "all" is picked */
+  filterMode: z.enum(['all', 'any']).default('any'),
+  /** issue #69: the type Recipes shows (its id, or NO_TYPE), or every type */
+  filterType: z.string().min(1).max(64).nullable().default(null),
+  /** issue #69: the recipe types, in the user's order; edited in Settings → Recipe Types */
+  recipeTypes: z.array(RecipeType).max(60).default(() => DEFAULT_TYPES.map((t) => ({ ...t }))),
   /** the Cookbooks tab as collage tiles or as a list (issue #25 redesign), remembered like the sort */
   cookbookView: z.enum(['grid', 'list']).default('grid'),
   /** issue #95: each cookbook's sort (its sections' too), by cookbook id; one not listed is in its manual order */
@@ -124,8 +180,6 @@ export const Settings = z.object({
   groceryAisles: z.record(z.string().max(300), z.enum(AISLES)).default({}),
 });
 export type Settings = z.infer<typeof Settings>;
-
-export const COURSES = ['breakfast', 'lunch', 'dinner', 'snack', 'appetizer', 'soup', 'salad', 'side', 'dessert', 'drink'];
 
 export const coverPhoto = (r: Recipe): string | undefined => r.photos[0]?.src;
 

@@ -25,7 +25,8 @@ export const sampleRecipes: Recipe[] = [
     cookMinutes: 55,
     minutes: 75,
     createdAt: '2026-11-10',
-    tags: ['side', 'dessert', 'holiday'],
+    tags: ['holiday'],
+    type: 'sides',
     rating: 5,
     timesMade: 3,
     ingredients: [
@@ -70,6 +71,7 @@ export const sampleRecipes: Recipe[] = [
     minutes: 35,
     createdAt: '2026-10-02',
     tags: ['dinner'],
+    type: 'meat',
     rating: 5,
     timesMade: 2,
     ingredients: [
@@ -121,6 +123,7 @@ export const sampleRecipes: Recipe[] = [
     minutes: 40,
     createdAt: '2026-09-14',
     tags: ['dinner'],
+    type: 'meat',
     rating: 4,
     timesMade: 1,
     ingredients: [
@@ -162,6 +165,7 @@ export const sampleRecipes: Recipe[] = [
     minutes: 210,
     createdAt: '2026-08-21',
     tags: ['dinner'],
+    type: 'meat',
     rating: 4,
     timesMade: 1,
     ingredients: [
@@ -207,6 +211,7 @@ export const sampleRecipes: Recipe[] = [
     minutes: 35,
     createdAt: '2026-07-30',
     tags: ['dinner', 'quick'],
+    type: 'meat',
     rating: 0,
     timesMade: 0,
     ingredients: [
@@ -266,7 +271,8 @@ export const demoRecipes = (): Recipe[] => {
     cookMinutes: 0,
     minutes: 5,
     createdAt: '2026-06-12',
-    tags: ['sauce'],
+    tags: [],
+    type: 'sauces',
     rating: 4,
     timesMade: 5,
     ingredients: [

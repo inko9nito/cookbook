@@ -627,6 +627,12 @@ html.ios .searchbar {
 /* ── Filter chips: active state ── */
 .chip.ck-chip { border: 1px solid var(--ck-strong); }
 .chip.ck-chip.ck-chip-on { background: var(--ck-fg); border-color: var(--ck-fg); color: var(--ck-surface); }
+/* issue #69: Recipes' filter buttons (Type ▾, Tags ▾, like GitHub's issue filters): a chip with a chevron after its words,
+   filled dark when a filter is on; the chevron muted until then */
+.chip.ck-chip.ck-filter-button { gap: 4px; padding-right: 10px; color: var(--ck-fg); }
+.chip.ck-chip.ck-filter-button.ck-chip-on { color: var(--ck-surface); }
+.chip.ck-chip.ck-filter-button .ck-icon { color: var(--ck-fg2); }
+.chip.ck-chip.ck-filter-button.ck-chip-on .ck-icon { color: inherit; }
 .ck-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* filter chips on the Recipes screen: one line that scrolls sideways (native overflow scrolling, no custom gesture) */
 .block.ck-chips.ck-chips-scroll { margin-top: 12px; margin-left: 0; margin-right: 0; }

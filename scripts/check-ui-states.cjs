@@ -475,59 +475,110 @@ async function swipeLeft(ctx, page, locator) {
     await page.waitForTimeout(800);
     if ((await edge()).shadow !== 'none') throw new Error('back at the top, the search bar keeps its shadow');
   });
-  await step('02-recipes-chip-selected', async () => { await page.locator('.ck-chip', { hasText: 'Dinner' }).first().tap(); });
-  // R2: chips come from the tags in use; two picked offer "all" or "any" in the sort sheet; the filter is remembered
-  await step('02b-recipes-two-tags-any', async () => {
-    await page.locator('.ck-chip', { hasText: 'Quick' }).first().tap();
-    await page.waitForTimeout(200);
-    const all = await page.locator('.view.tab-active .page-current .ck-card').count();
-    if (all !== 1) throw new Error(`Dinner + Quick (all tags) shows ${all} recipes, expected 1`);
-    await page.locator('.view-main .navbar a[aria-label="Sort recipes"]').tap();
-    await page.waitForTimeout(400);
-    await page.locator(MENU_ROW, { hasText: 'Any of the tags' }).tap();
-    await page.waitForTimeout(500);
-    const any = await page.locator('.view.tab-active .page-current .ck-card').count();
-    if (any !== 4) throw new Error(`Dinner or Quick (any tag) shows ${any} recipes, expected 4`);
+  // issue #69: filtered like GitHub's issues: Type ▾ (one type at a time, from a menu) and Tags ▾ (a popup: search,
+  // Any tag / All tags, check boxes; nothing changes until Done). The demo: four Meat and poultry dinners (one quick), a
+  // side tagged holiday, a sauce. The filter is remembered (R2), each button says what's picked and is filled when on.
+  const CUR = '.view.tab-active .page-current';
+  const shownCards = () => page.locator(`${CUR} .ck-card`).count();
+  const filterButtons = () => page.locator(`${CUR} .ck-filter-button`).evaluateAll((bs) => bs.map((b) => `${b.textContent.trim()}${b.classList.contains('ck-chip-on') ? '*' : ''}`));
+  const TAGS_POP = '.popup.ck-tags-popup.modal-in';
+  const pickTags = async (names, mode) => {
+    await page.locator(`${CUR} .ck-filter-button`).nth(1).tap(); await page.waitForTimeout(700);
+    for (const n of names) await page.locator(`${TAGS_POP} .ck-tags-list li`, { hasText: n }).locator('label').tap();
+    if (mode) await page.locator(`${TAGS_POP} .ck-tags-match .button`, { hasText: mode }).tap();
+  };
+  const tagsDone = async () => {
+    await page.locator(`${TAGS_POP} .navbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
+  };
+  await step('02-recipes-type-menu', async () => {
+    if ((await filterButtons()).join('|') !== 'Type|Tags') throw new Error(`the filter buttons read ${(await filterButtons()).join(', ')}`);
+    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(500);
+    const rows = (await page.locator(MENU_ROW).allTextContents()).map((r) => r.trim());
+    if (rows[0] !== 'All types' || rows[1] !== 'Meat and poultry' || rows[rows.length - 1] !== 'No type' || rows.length !== 13) throw new Error(`the Type menu offers ${rows.join(', ')}`);
+  });
+  await step('02a-recipes-type-picked', async () => {
+    await page.locator(MENU_ROW, { hasText: 'Meat and poultry' }).tap(); await page.waitForTimeout(600);
+    if ((await shownCards()) !== 4) throw new Error(`Meat and poultry shows ${await shownCards()} recipes, expected 4`);
+    if ((await filterButtons()).join('|') !== 'Meat and poultry*|Tags') throw new Error(`the buttons read ${(await filterButtons()).join(', ')}`);
+  });
+  await step('02b-recipes-tags-popup', async () => {
+    await pickTags(['Dinner', 'Quick']);
+    const rows = await page.locator(`${TAGS_POP} .ck-tags-list li`).evaluateAll((ls) => ls.map((l) => `${l.querySelector('.item-title').textContent.trim()} ${l.querySelector('.item-after').textContent.trim()}`));
+    if (rows.join('|') !== 'Dinner 4|Holiday 1|Quick 1') throw new Error(`the tags read ${rows.join(', ')}`);
+    if ((await page.locator(`${TAGS_POP} .ck-tags-match .button.button-active`).textContent()).trim() !== 'Any tag') throw new Error('several tags don’t start as Any tag');
+    await page.screenshot({ path: path.join(OUT, '02b-tags-popup-open.png') });
+    await tagsDone();
+    if ((await shownCards()) !== 4) throw new Error(`Dinner or Quick shows ${await shownCards()} recipes, expected 4`);
+    // All tags: only the recipe with both
+    await pickTags([], 'All tags');
+    await tagsDone();
+    if ((await shownCards()) !== 1) throw new Error(`Dinner and Quick shows ${await shownCards()} recipes, expected 1`);
+    // the sort menu no longer has any/all
+    await page.locator('.view-main .navbar a[aria-label="Sort recipes"]').tap(); await page.waitForTimeout(400);
+    if ((await page.locator(MENU_ROW).allTextContents()).some((r) => /tags/.test(r))) throw new Error('the sort menu still offers any/all tags');
+    await closeMenu();
   });
   await step('02c-filter-remembered', async () => {
     await page.reload();
     await page.waitForTimeout(1200);
-    const on = await page.locator('.ck-chip.ck-chip-on').allTextContents();
-    if (on.join(',') !== 'Dinner,Quick') throw new Error(`after reopening, the picked chips are ${on.join(',') || 'none'}`);
-    // issue #175: a filter left on is in sight: its chips come first (right after All), and the count names it, out of
-    // all the recipes
-    const order = await page.locator('.view.tab-active .page-current .ck-chip').allTextContents();
-    if (order.slice(0, 3).join(',') !== 'All,Dinner,Quick') throw new Error(`the picked chips aren't first: ${order.join(',')}`);
-    const note = (await page.locator('.view.tab-active .page-current .ck-count').textContent()).trim();
-    if (note !== '4 of 6 recipes · Dinner or Quick · Newest first') throw new Error(`the count reads "${note}"`);
+    if ((await filterButtons()).join('|') !== 'Meat and poultry*|Dinner and Quick*') throw new Error(`after reopening, the buttons read ${(await filterButtons()).join(', ')}`);
+    const note = (await page.locator(`${CUR} .ck-count`).textContent()).trim();
+    if (note !== '1 of 6 recipes · Meat and poultry · Dinner and Quick · Newest first') throw new Error(`the count reads "${note}"`);
   });
-  // issue #175: tapping a chip never moves the chips (one would slide out from under the finger); and a new recipe the
-  // filter hides says so only by the count, but its "Added" toast opens it
+  // issue #175: a new recipe the filter hides says so only by the count, but its "Added" toast opens it
   await step('02d-new-recipe-hidden-by-filter', async () => {
-    const chips = () => page.locator('.view.tab-active .page-current .ck-chip').allTextContents();
-    const before = await chips();
-    await page.locator('.ck-chip', { hasText: 'Quick' }).first().tap(); await page.waitForTimeout(300);
-    if ((await chips()).join() !== before.join()) throw new Error(`a tap moved the chips: ${(await chips()).join(',')}`);
-    await page.locator('.ck-chip', { hasText: 'Quick' }).first().tap(); await page.waitForTimeout(300);
     await page.locator('.view-main .navbar a[aria-label="New recipe"]').tap(); await page.waitForTimeout(600);
     await page.locator(MENU_ROW, { hasText: 'Type it in' }).tap(); await page.waitForTimeout(900);
-    await page.locator('.view.tab-active .page-current input[placeholder="Name of recipe"]').fill('Hidden by the filter');
-    await page.locator('.view.tab-active .page-current .navbar a', { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
-    const note = (await page.locator('.view.tab-active .page-current .ck-count').textContent()).trim();
-    if (note !== '4 of 7 recipes · Dinner or Quick · Newest first') throw new Error(`after adding one, the count reads "${note}"`);
-    if (await page.locator('.view.tab-active .page-current .ck-card', { hasText: 'Hidden by the filter' }).count()) throw new Error('the filter shows an untagged recipe');
+    await page.locator(`${CUR} input[placeholder="Name of recipe"]`).fill('Hidden by the filter');
+    await page.locator(`${CUR} .navbar a`, { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
+    const note = (await page.locator(`${CUR} .ck-count`).textContent()).trim();
+    if (note !== '1 of 7 recipes · Meat and poultry · Dinner and Quick · Newest first') throw new Error(`after adding one, the count reads "${note}"`);
+    if (await page.locator(`${CUR} .ck-card`, { hasText: 'Hidden by the filter' }).count()) throw new Error('the filter shows an untyped recipe');
     await expectToast('Added “Hidden by the filter”');
     if (!(await page.locator('.toast.modal-in .ck-toast-chevron').count())) throw new Error('the toast has no chevron to say it opens the recipe');
     await page.screenshot({ path: path.join(OUT, '02d-added-toast.png') });
     await page.locator('.toast.modal-in').tap(); await page.waitForTimeout(1000);
-    const title = await page.locator('.view.tab-active .page-current').textContent();
-    if (!title.includes('Hidden by the filter') || !(await page.locator('.view.tab-active .page-current.ck-recipe-page').count())) throw new Error('tapping the toast didn’t open the recipe');
+    const title = await page.locator(CUR).textContent();
+    if (!title.includes('Hidden by the filter') || !(await page.locator(`${CUR}.ck-recipe-page`).count())) throw new Error('tapping the toast didn’t open the recipe');
     if (await page.locator('.toast.modal-in').count()) throw new Error('the toast stays after opening the recipe');
   });
   await page.goto(BASE); // the demo forgets the recipe just added (and the address is that recipe's page now)
   await page.waitForTimeout(1200);
+  // clearing: All types, and Clear tags in the popup
+  await step('02e-filters-cleared', async () => {
+    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(500);
+    await page.locator(MENU_ROW, { hasText: 'All types' }).tap(); await page.waitForTimeout(500);
+    await page.locator(`${CUR} .ck-filter-button`).nth(1).tap(); await page.waitForTimeout(700);
+    await page.locator(`${TAGS_POP} .ck-clear-row`).tap();
+    await tagsDone();
+    if ((await filterButtons()).join('|') !== 'Type|Tags' || (await shownCards()) !== 6) throw new Error(`cleared, the buttons read ${(await filterButtons()).join(', ')} with ${await shownCards()} recipes`);
+  });
+  // a recipe's type: the editor's Type row (a choice menu), and a Type chip on its page that opens Recipes on that type
+  await step('02f-editor-type', async () => {
+    await page.locator(`${CUR} .ck-card`, { hasText: 'Corn pudding' }).tap(); await page.waitForTimeout(900);
+    await page.locator(`${CUR} .navbar a[aria-label="More actions"]`).tap(); await page.waitForTimeout(400);
+    await page.locator(MENU_ROW, { hasText: 'Edit' }).first().tap(); await page.waitForTimeout(900);
+    const row = page.locator(`${CUR} .ck-type-field .item-link`);
+    if (!(await row.textContent()).includes('Sides')) throw new Error(`the Type row reads "${await row.textContent()}"`);
+    await row.scrollIntoViewIfNeeded(); await row.tap(); await page.waitForTimeout(500);
+    const checked = await page.locator('.popover.modal-in .ck-menu-check svg').count();
+    await page.locator(MENU_ROW, { hasText: 'Dessert' }).tap(); await page.waitForTimeout(400);
+    if (!(await row.textContent()).includes('Dessert')) throw new Error(`picked Dessert, the row reads "${await row.textContent()}"`);
+    const tagChips = await page.locator(`${CUR} .ck-stack .ck-chips .chip`).allTextContents();
+    if (tagChips.some((t) => /^(Soup|Side|Dessert|Snack)$/.test(t.trim()))) throw new Error(`course words are still tags: ${tagChips.join(', ')}`);
+    if (checked !== 1) throw new Error(`the Type menu shows ${checked} ✓`);
+  });
+  await step('02g-recipe-type-chip', async () => {
+    await page.locator(`${CUR} .navbar a`, { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
+    const chip = page.locator(`${CUR} .ck-type-chip`);
+    if ((await chip.textContent()).trim() !== 'Dessert') throw new Error(`the Type chip reads "${await chip.textContent()}"`);
+    await chip.scrollIntoViewIfNeeded(); await chip.tap(); await page.waitForTimeout(1200);
+    const note = (await page.locator(`#view-recipes .page-current .ck-count`).textContent()).trim();
+    if (note !== '1 of 6 recipes · Dessert · Newest first') throw new Error(`the type chip opened Recipes with "${note}"`);
+    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(500);
+    await page.locator(MENU_ROW, { hasText: 'All types' }).tap(); await page.waitForTimeout(500);
+  });
   await step('03-sort-sheet', async () => {
-    await page.locator('.ck-chip', { hasText: 'All' }).first().tap();
     await page.locator('.view-main .navbar a[aria-label="Sort recipes"]').tap();
   });
   await closeMenu().catch(() => {});
@@ -1343,6 +1394,30 @@ async function swipeLeft(ctx, page, locator) {
     if (cta !== 'Watch video') throw new Error(`a video's footer says "${cta}"`);
   });
   await step('12s-link-refused', () => bookmarkFromLink('?readrefused', LINK, { title: 'Weeknight chickpea curry', source: 'example.com', photos: 0, says: 'example.com wouldn’t let the app read the page, so it’s saved as a link.' }));
+  // issue #69: Settings → Recipe Types: the user's types in order with how many recipes each; tap to rename, Add a Type,
+  // swipe to delete (Undo puts it back)
+  await page.goto(BASE); await page.waitForTimeout(900);
+  await step('12t-recipe-types', async () => {
+    await page.locator('.tabbar a[aria-label="Settings"]').tap(); await page.waitForTimeout(700);
+    await page.locator('#view-settings .page-current .item-link', { hasText: 'Recipe Types' }).tap(); await page.waitForTimeout(900);
+    const rows = await page.locator('#view-settings .page-current .ck-types-list li').evaluateAll((ls) => ls.map((l) => l.querySelector('.item-title')?.textContent.trim() + ':' + l.querySelector('.item-after')?.textContent.trim()));
+    if (rows[0] !== 'Meat and poultry:4 recipes' || rows.length !== 11 || !rows.includes('Sides:1 recipe')) throw new Error(`the types read ${rows.join(', ')}`);
+    await page.locator('#view-settings .page-current .ck-types-add .list-button').tap(); await page.waitForTimeout(500);
+    await page.locator('.dialog.modal-in input').fill('Breakfast');
+    await page.locator('.dialog.modal-in .dialog-button', { hasText: 'OK' }).tap(); await page.waitForTimeout(700);
+    const last = await page.locator('#view-settings .page-current .ck-types-list li .item-title').last().textContent();
+    if (last.trim() !== 'Breakfast') throw new Error(`a new type ends the list as "${last}"`);
+    await page.locator('#view-settings .page-current .ck-types-list li .item-link', { hasText: 'Breakfast' }).tap(); await page.waitForTimeout(500);
+    await page.locator('.dialog.modal-in input').fill('Mornings');
+    await page.locator('.dialog.modal-in .dialog-button', { hasText: 'OK' }).tap(); await page.waitForTimeout(700);
+    if (!(await page.locator('#view-settings .page-current .ck-types-list li', { hasText: 'Mornings' }).count())) throw new Error('renaming didn’t take');
+  });
+  // Edit (as in iOS) shows the drag handles, and the rows stop being taps to rename
+  await step('12t2-recipe-types-edit', async () => {
+    await page.locator('#view-settings .page-current .navbar a', { hasText: 'Edit' }).tap(); await page.waitForTimeout(500);
+    if (!(await page.locator('#view-settings .page-current .ck-types-list.sortable-enabled').count())) throw new Error('Edit shows no handles');
+    if (await page.locator('#view-settings .page-current .ck-types-list .item-link').count()) throw new Error('rows are still links while editing');
+  });
 
   await page.goto(BASE);
   await page.waitForTimeout(900);
@@ -1462,7 +1537,7 @@ async function swipeLeft(ctx, page, locator) {
     if (t.loose || t.notWhite) throw new Error(`${t.loose + t.notWhite} Settings group(s) not in a white card`);
     if (t.titles.length) throw new Error(`Settings still has group titles: ${JSON.stringify(t.titles)}`);
     // issue #169: Timer Notifications, its own card (shown where the phone can do it, as Chromium can)
-    if (t.cards.join(' | ') !== 'demo@example.com | Import+Appearance | Timer Notifications') throw new Error(`Settings cards read ${JSON.stringify(t.cards)}`);
+    if (t.cards.join(' | ') !== 'demo@example.com | Import+Recipe Types+Appearance | Timer Notifications') throw new Error(`Settings cards read ${JSON.stringify(t.cards)}`);
     if (t.footers) throw new Error(`Settings has ${t.footers} footers, expected none`);
     if (t.versionInList) throw new Error('the version is still in a card');
     if (!t.button) throw new Error('no refresh icon beside the version');
@@ -2103,7 +2178,6 @@ async function swipeLeft(ctx, page, locator) {
   });
 
   // ── Cookbooks (issue #25), from a fresh start (the demo's three cookbooks) ──
-  const CUR = '.view.tab-active .page-current';
   const cards = () => page.locator(`${CUR} .ck-card-grid .ck-card .ck-card-title`).allTextContents();
   const prompt = async (text) => {
     await page.waitForSelector('.dialog.modal-in input');
@@ -3777,7 +3851,7 @@ async function swipeLeft(ctx, page, locator) {
     if ((await page.locator('#view-recipes .page-current > .navbar .title').textContent())?.trim() !== 'New Recipe') throw new Error('a user’s + doesn’t open the editor');
     await page.locator('.tabbar a[aria-label="Settings"]').tap(); await page.waitForTimeout(700);
     const rows = await page.locator('#view-settings .page-current .ck-settings-places .item-title').allTextContents();
-    if (rows.join('|') !== 'Appearance') throw new Error(`a user’s Settings shows ${rows.join(', ')}`);
+    if (rows.join('|') !== 'Recipe Types|Appearance') throw new Error(`a user’s Settings shows ${rows.join(', ')}`);
   });
 
   // Issue #35: while the recipes and cookbooks first load, grey placeholders in their shape: no lone "All" chip, no

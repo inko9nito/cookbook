@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { NetlifyDB } from '@netlify/database-dev';
 import { getDatabase } from '@netlify/database';
 import { deleteRecipe, getSettings, listRecipes, photoKeys, saveRecipe, saveSettings } from './recipes';
-import { emptyRecipe, type Recipe } from '../../src/lib/recipe';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_TYPES, emptyRecipe, type Recipe } from '../../src/lib/recipe';
 
 // the admin's cookbook, the original one (issue #146)
 const A = '';
@@ -90,12 +91,44 @@ describe('recipes in the database', () => {
   });
 });
 
+// issue #69: a recipe's type is its own field; the course tags already on recipes became types once
+describe('recipe types', () => {
+  test('a type is saved and read back; none is none', async () => {
+    const { saved } = await saveRecipe(db.sql, A, recipe({ id: 'typed', tags: ['quick'], type: 'soup' }));
+    expect(saved.type).toBe('soup');
+    const { saved: untyped } = await saveRecipe(db.sql, A, { ...saved, type: undefined });
+    expect(untyped.type).toBeUndefined();
+  });
+
+  test('the migration turns course tags into the type, the first in its order, and takes them out of the tags', async () => {
+    const at = (id: string, tags: string[]) => saveRecipe(db.sql, A, recipe({ id, tags }));
+    await at('t-soup', ['soups', 'dinner', 'quick']);
+    await at('t-two', ['dessert', 'snack', 'appetizer']);
+    await at('t-none', ['breakfast', 'vegan']);
+    const sql = readFileSync('netlify/database/migrations/20261130120000_recipe_types.sql', 'utf8');
+    // the migration's conversion, run again on these rows (the migrations ran on an empty database)
+    await (db.pool as unknown as { query: (text: string) => Promise<unknown> }).query(sql.slice(sql.indexOf('WITH course')));
+    const all = await listRecipes(db.sql, A);
+    const get = (id: string) => all.find((r) => r.id === id)!;
+    expect(get('t-soup')).toMatchObject({ type: 'soup', tags: ['dinner', 'quick'] });
+    expect(get('t-two')).toMatchObject({ type: 'snacks', tags: ['dessert'] });
+    expect(get('t-none').type).toBeUndefined();
+    expect(get('t-none').tags).toEqual(['breakfast', 'vegan']);
+  });
+});
+
 describe('settings', () => {
   test('defaults, then remembered (R1, R2)', async () => {
     const groceries = { groceryStores: [], groceryStore: '', groceryView: 'aisle', groceryAisles: {} };
-    expect(await getSettings(db.sql, A)).toEqual({ sort: 'newest', filterTags: [], filterMode: 'all', cookbookView: 'grid', cookbookSorts: {}, ...groceries });
+    // issue #69: several tags match any of them unless "all" is picked; every type; the starting list of types
+    const types = { filterType: null, recipeTypes: DEFAULT_TYPES };
+    expect(await getSettings(db.sql, A)).toEqual({ sort: 'newest', filterTags: [], filterMode: 'any', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });
     await saveSettings(db.sql, A, { sort: 'az' });
-    expect(await saveSettings(db.sql, A, { filterTags: ['soup'], filterMode: 'any' })).toEqual({ sort: 'az', filterTags: ['soup'], filterMode: 'any', cookbookView: 'grid', cookbookSorts: {}, ...groceries });
+    expect(await saveSettings(db.sql, A, { filterTags: ['quick'], filterMode: 'all' })).toEqual({ sort: 'az', filterTags: ['quick'], filterMode: 'all', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });
+    // the types are the user's: renamed, reordered, added, and the filter on one of them
+    const mine = [{ id: 'dessert', name: 'Sweets' }, { id: 'soup', name: 'Soup' }, { id: 'x1', name: 'Breakfast' }];
+    expect(await saveSettings(db.sql, A, { recipeTypes: mine, filterType: 'soup' })).toMatchObject({ recipeTypes: mine, filterType: 'soup' });
+    await expect(saveSettings(db.sql, A, { recipeTypes: [{ id: 'y', name: '  ' }] })).rejects.toThrow();
     // the Cookbooks tab's tiles or list (#25) is remembered the same way
     expect((await saveSettings(db.sql, A, { cookbookView: 'list' })).cookbookView).toBe('list');
     // and each cookbook's sort (#95)

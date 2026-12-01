@@ -3,13 +3,17 @@ import { Popup, Page, Navbar, NavLeft, NavTitle, NavRight, Link, Searchbar, List
 import { searchWords } from '../lib/search';
 import { titleCase } from '../lib/recipe';
 
+type TagMode = 'any' | 'all' | 'none';
+
 type Props = {
   opened: boolean;
   /** every tag in use, A–Z, with how many recipes have it */
   tags: { tag: string; count: number }[];
   picked: string[];
-  mode: 'any' | 'all';
-  onDone: (picked: string[], mode: 'any' | 'all') => void;
+  mode: TagMode;
+  /** issue #69, a smart cookbook's Tags: a third choice, recipes with none of them */
+  withNone?: boolean;
+  onDone: (picked: string[], mode: TagMode) => void;
   onClosed: () => void;
 };
 
@@ -18,9 +22,9 @@ type Props = {
  * search field, Any tag / All tags, how many are ticked with Clear, and every tag with a check box and how many recipes
  * have it (the ticked ones first). Nothing changes until Done; Cancel, or swiping it away, leaves the filter as it was. With nothing ticked, no tag filter.
  */
-export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onClosed }: Props) {
+export default function TagFilterPopup({ opened, tags, picked, mode, withNone, onDone, onClosed }: Props) {
   const [ticked, setTicked] = useState<string[]>(picked);
-  const [match, setMatch] = useState(mode);
+  const [match, setMatch] = useState<TagMode>(mode);
   const [query, setQuery] = useState('');
   // the tags ticked when it opened come first (a filter's tags are in sight, not below the fold); the order is set as it
   // opens, never on a tap, so a row doesn't move under the finger
@@ -67,11 +71,16 @@ export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onC
         <Block key="match" className="ck-tags-match">
           <Segmented strong>
             <Button active={match === 'any'} onClick={() => setMatch('any')}>
-              Any tag
+              {withNone ? 'Any' : 'Any tag'}
             </Button>
             <Button active={match === 'all'} onClick={() => setMatch('all')}>
-              All tags
+              {withNone ? 'All' : 'All tags'}
             </Button>
+            {withNone && (
+              <Button active={match === 'none'} onClick={() => setMatch('none')}>
+                None
+              </Button>
+            )}
           </Segmented>
           <span className={`ck-tags-picked${ticked.length ? '' : ' ck-hidden'}`} aria-hidden={!ticked.length}>
             <span>{ticked.length} selected</span>

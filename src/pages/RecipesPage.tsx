@@ -239,7 +239,7 @@ export default function RecipesPage({ f7router }: Props) {
         tags={tagChoices}
         picked={tags}
         mode={settings.filterMode}
-        onDone={(picked, mode) => setFilter(picked, mode)}
+        onDone={(picked, mode) => setFilter(picked, mode === 'all' ? 'all' : 'any')}
         onClosed={() => setTagsOpen(false)}
       />
     </Page>

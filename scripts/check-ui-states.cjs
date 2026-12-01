@@ -619,7 +619,7 @@ async function swipeLeft(ctx, page, locator) {
     const tile = page.locator('#view-cookbooks .page-current .ck-book-tile', { hasText: 'Dessert' });
     if (!(await tile.count())) throw new Error('no Dessert smart cookbook after a recipe became a dessert');
     const meta = (await tile.locator('.ck-book-meta').textContent()).trim();
-    if (meta !== 'Smart · 1 recipe' || !(await tile.locator('.ck-smart-mark').count())) throw new Error(`Dessert's card reads "${meta}"`);
+    if (meta !== '1 recipe' || !(await tile.locator('.ck-smart-mark').count())) throw new Error(`Dessert's card reads "${meta}"`);
     await page.locator('.tabbar a[aria-label="Recipes"]').tap(); await page.waitForTimeout(700);
   });
   await step('03-sort-sheet', async () => {
@@ -2825,12 +2825,35 @@ async function swipeLeft(ctx, page, locator) {
     if ((await filtersCount()) !== '3 recipes now' || (await page.locator(`${FILTERS} .ck-smart-tile`).count()) !== 3) throw new Error(`at most 45 minutes, the count reads "${await filtersCount()}"`);
     await page.locator(`${FILTERS} .ck-smart-preview`).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
   });
+  // two filters set: All filters (the default) or Any filter; the type sheet's Is / Is not
+  await step('69b3-smart-any-and-not', async () => {
+    if (!(await page.locator(`${FILTERS} .ck-smart-match .button-active`, { hasText: 'All filters' }).count())) throw new Error('two filters don’t show All filters / Any filter');
+    const all = await page.locator(`${FILTERS} .ck-smart-tile`).count();
+    await page.locator(`${FILTERS} .ck-smart-match .button`, { hasText: 'Any filter' }).tap(); await page.waitForTimeout(500);
+    const any = await page.locator(`${FILTERS} .ck-smart-tile`).count();
+    if (any <= all) throw new Error(`Any filter shows ${any} recipes, All filters ${all}`);
+    await page.locator(`${FILTERS} .ck-smart-match .button`, { hasText: 'All filters' }).tap(); await page.waitForTimeout(500);
+    await filterRow('Type').tap(); await page.waitForTimeout(800);
+    await page.locator(`${TYPE_SHEET} .ck-type-not .button`, { hasText: 'Is not' }).tap(); await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(OUT, '69b3-smart-type-not.png') });
+    await pickType('Meat and poultry');
+    if (!(await filterRows()).includes('Type:Not Meat and poultry')) throw new Error(`the Type row reads ${(await filterRows()).join(', ')}`);
+    await filterRow('Type').tap(); await page.waitForTimeout(800);
+    await page.locator(`${TYPE_SHEET} .ck-type-not .button`, { hasText: /^Is$/ }).tap(); await page.waitForTimeout(300);
+    await pickType('Meat and poultry');
+    if (!(await filterRows()).includes('Type:Meat and poultry')) throw new Error('Is doesn’t put the type back');
+  });
   await step('69c-smart-tags', async () => {
     await filterRow('Tags').tap(); await page.waitForTimeout(900);
     const pop = '.popup.modal-in.ck-tags-popup';
     await page.locator(`${pop} li`, { hasText: 'Dinner' }).locator('label').tap(); await page.waitForTimeout(300);
     await page.locator(`${pop} .navbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(900);
     if (!(await filterRows()).includes('Tags:Dinner')) throw new Error(`the Tags row reads ${(await filterRows()).join(', ')}`);
+    // None: the recipes without it
+    await filterRow('Tags').tap(); await page.waitForTimeout(900);
+    await page.locator(`${pop} .ck-tags-match .button`, { hasText: 'None' }).tap(); await page.waitForTimeout(300);
+    await page.locator(`${pop} .navbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(900);
+    if (!(await filterRows()).includes('Tags:Not Dinner')) throw new Error(`with None, the Tags row reads ${(await filterRows()).join(', ')}`);
     // set back to any tags: Clear in Filter by Tag
     await filterRow('Tags').tap(); await page.waitForTimeout(900);
     await page.locator(`${pop} .ck-tags-clear-link`).tap(); await page.waitForTimeout(300);

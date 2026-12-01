@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { DEFAULT_TYPES, emptyRecipe, type Recipe } from './recipe';
-import { emptySmart, hasFilters, onlyType, smartRecipes, smartText, typeNamed, typeSmart, type Smart } from './smart';
+import { emptySmart, filterCount, hasFilters, onlyType, smartRecipes, smartText, typeNamed, typeSmart, type Smart } from './smart';
 import { asKept, withSmartRecipes, type Cookbook } from './cookbook';
 
 const r = (id: string, over: Partial<Recipe> = {}): Recipe => ({ ...emptyRecipe(), id, title: id, createdAt: `2026-11-0${id.length}T10:00:00.000Z`, ...over });
@@ -29,6 +29,19 @@ describe('smart cookbooks (issue #69)', () => {
     expect(ids(s({ made: 3 }), all)).toEqual(['soup']);
     expect(ids(s({ source: 'nyt' }), all)).toEqual(['soup']);
     expect(ids(s({ source: 'smittenkitchen' }), all)).toEqual(['cake333']);
+  });
+
+  test('not a type, none of the tags', () => {
+    expect(ids(s({ type: 'soup', typeNot: true }), all)).toEqual(['gone4444', 'cake333']);
+    expect(ids(s({ tags: ['quick'], tagMode: 'none' }), all)).toEqual(['gone4444', 'stew2']);
+    expect(smartText(s({ type: 'dessert', typeNot: true, tags: ['quick'], tagMode: 'none' }), DEFAULT_TYPES)).toBe('Not Dessert · Not tagged Quick');
+    expect(onlyType(s({ type: 'soup', typeNot: true }))).toBeUndefined();
+  });
+
+  test('any of the filters', () => {
+    expect(ids(s({ match: 'any', type: 'dessert', made: 3 }), all)).toEqual(['cake333', 'soup']);
+    expect(smartText(s({ match: 'any', type: 'dessert', made: 3 }), DEFAULT_TYPES)).toBe('Dessert or Made 3+ times');
+    expect(filterCount(s({ match: 'any', type: 'dessert', made: 3 }))).toBe(2);
   });
 
   test('every filter set must match; none set: no recipes', () => {

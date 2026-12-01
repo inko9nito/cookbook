@@ -1,4 +1,4 @@
-import { Sheet, Toolbar, Link, PageContent } from 'framework7-react';
+import { Sheet, Toolbar, Link, PageContent, Segmented, Button } from 'framework7-react';
 import { NO_TYPE, type RecipeType } from '../lib/recipe';
 import { NoTypeIcon, typeIcon } from './ui/typeIcons';
 
@@ -15,6 +15,9 @@ type Props = {
   /** the words at the top right that take the pick away ("Show all", "Remove"), shown while something is picked */
   clearLabel: string;
   onPick: (id: string | null) => void;
+  /** issue #69, a smart cookbook's Type: recipes of the type picked, or of any other ("Is not"), chosen before a tile */
+  not?: boolean;
+  onNot?: (not: boolean) => void;
   onClosed: () => void;
 };
 
@@ -24,7 +27,7 @@ type Props = {
  * grid of soft tiles, each type's icon over its name (and how many recipes, when counted). Tapping a tile picks it and
  * closes the sheet; the picked one is ringed in Tomato. Recipes' Type ▾ and the editor's Type row both open it.
  */
-export default function TypeSheet({ opened, title, types, picked, counts, noTypeTile, clearLabel, onPick, onClosed }: Props) {
+export default function TypeSheet({ opened, title, types, picked, counts, noTypeTile, clearLabel, onPick, not, onNot, onClosed }: Props) {
   const tiles = [
     ...types.map((t) => ({ id: t.id, name: t.name, Icon: typeIcon(t) })),
     ...(noTypeTile ? [{ id: NO_TYPE, name: 'No type', Icon: NoTypeIcon }] : []),
@@ -54,6 +57,18 @@ export default function TypeSheet({ opened, title, types, picked, counts, noType
         </div>
       </Toolbar>
       <PageContent>
+        {onNot && (
+          <div className="ck-type-not">
+            <Segmented strong>
+              <Button active={!not} onClick={() => onNot(false)}>
+                Is
+              </Button>
+              <Button active={!!not} onClick={() => onNot(true)}>
+                Is not
+              </Button>
+            </Segmented>
+          </div>
+        )}
         <div className="ck-type-tiles">
           {tiles.map(({ id, name, Icon }) => {
             const n = counts?.get(id);

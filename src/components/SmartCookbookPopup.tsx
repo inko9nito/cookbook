@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Popup, Page, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListButton, Block, BlockFooter, f7 } from 'framework7-react';
+import { Popup, Page, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListButton, Block, BlockFooter, Segmented, Button, f7 } from 'framework7-react';
 import { ChefHat } from 'lucide-react';
 import { photoStyle } from './ui/photo';
 import Menu, { type MenuItem } from './ui/Menu';
@@ -8,7 +8,7 @@ import TagFilterPopup from './TagFilterPopup';
 import { useStore } from '../data/store';
 import { emptyCookbook, recipeCount, type Cookbook } from '../lib/cookbook';
 import { coverPhoto, newId } from '../lib/recipe';
-import { emptySmart, hasFilters, minutesText, onlyType, ROW_TEXT, smartRecipes, type Smart } from '../lib/smart';
+import { emptySmart, filterCount, hasFilters, minutesText, onlyType, ROW_TEXT, smartRecipes, type Smart } from '../lib/smart';
 
 type Props = {
   opened: boolean;
@@ -36,9 +36,10 @@ export function promptSmartName(onName: (name: string) => void) {
 /**
  * Issue #69: a smart cookbook's filters, as rows like a shop's Filter screen (the user's direction, from their
  * screenshots): a full-screen popup (Cancel / Done; it stacks like Add Recipes) with one row for each thing it can
- * filter by, its name on the left and what's set on the right ("Any" until then): Type (the type sheet), Tags (Filter
- * by Tag, any or all of them), Name and Source (words, asked in a prompt), Total time, Rating and Cooked (menus). A
- * recipe goes in when it matches every row that's set; under the rows, the recipes that do, live, as photo tiles. No
+ * filter by, its name on the left and what's set on the right ("Any" until then): Type (the type sheet, is or is not),
+ * Tags (Filter by Tag: any, all or none of them), Name and Source (words, asked in a prompt), Total time, Rating and
+ * Cooked (menus). A recipe goes in when it matches every row that's set, or any (All filters / Any filter, above the rows
+ * once two are set); under the rows, the recipes that do, live, as photo tiles. No
  * name field (the user: Rename does that; a new one's name is asked first). Done saves once a row is set. New Smart
  * Cookbook and Edit Filters both open it.
  */
@@ -103,6 +104,19 @@ export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onC
             </Link>
           </NavRight>
         </Navbar>
+        {/* all the filters set (the default) or any of them: only once there are two */}
+        {filterCount(smart) > 1 && (
+          <Block key="match" className="ck-tags-match ck-smart-match">
+            <Segmented strong>
+              <Button active={smart.match === 'all'} onClick={() => set({ match: 'all' })}>
+                All filters
+              </Button>
+              <Button active={smart.match === 'any'} onClick={() => set({ match: 'any' })}>
+                Any filter
+              </Button>
+            </Segmented>
+          </Block>
+        )}
         <List key="rows" strongIos insetIos dividersIos className="ck-smart-rows">
           {row('Type', ROW_TEXT.type(smart, types), () => setPicking('type'))}
           {row('Tags', ROW_TEXT.tags(smart), () => setPicking('tags'))}
@@ -146,7 +160,9 @@ export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onC
           types={types}
           picked={smart.type}
           clearLabel="Any"
-          onPick={(id) => set({ type: id })}
+          not={smart.typeNot}
+          onNot={(typeNot) => set({ typeNot })}
+          onPick={(id) => set(id ? { type: id } : { type: null, typeNot: false })}
           onClosed={() => setPicking(null)}
         />
         <TagFilterPopup
@@ -155,6 +171,7 @@ export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onC
           tags={tags}
           picked={smart.tags}
           mode={smart.tagMode}
+          withNone
           onDone={(picked, mode) => set({ tags: picked, tagMode: mode })}
           onClosed={() => setPicking(null)}
         />

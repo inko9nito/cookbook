@@ -3,7 +3,7 @@ import { Page, Navbar, List, ListItem, ListButton, BlockFooter, SwipeoutActions,
 import { useCookbooks, useStore } from '../data/store';
 import { byName, recipeCount, type Cookbook } from '../lib/cookbook';
 import { smartText } from '../lib/smart';
-import SmartCookbookPopup from '../components/SmartCookbookPopup';
+import SmartCookbookPopup, { promptSmartName } from '../components/SmartCookbookPopup';
 import { say } from '../components/ui/toast';
 
 /**
@@ -15,8 +15,9 @@ import { say } from '../components/ui/toast';
 export default function SmartCookbooksPage() {
   const { settings } = useStore();
   const { cookbooks, saveCookbook, deleteCookbook } = useCookbooks();
-  // the one being edited, or 'new'
-  const [editing, setEditing] = useState<Cookbook | 'new' | null>(null);
+  // the one being edited, or a new one's name
+  const [editing, setEditing] = useState<Cookbook | { name: string } | null>(null);
+  const isNew = !!editing && !('id' in editing);
   const smart = cookbooks.filter((c) => c.smart).sort(byName);
 
   const remove = (c: Cookbook) => {
@@ -48,7 +49,7 @@ export default function SmartCookbooksPage() {
         </List>
       )}
       <List key="add" strongIos insetIos className="ck-types-add">
-        <ListButton onClick={() => setEditing('new')}>Add a Smart Cookbook</ListButton>
+        <ListButton onClick={() => promptSmartName((name) => setEditing({ name }))}>Add a Smart Cookbook</ListButton>
       </List>
       <BlockFooter key="about">
         A smart cookbook fills itself with the recipes that match its filters, as they change. Each type gets one as soon as a recipe has it.
@@ -56,10 +57,11 @@ export default function SmartCookbooksPage() {
       <SmartCookbookPopup
         key="filters"
         opened={!!editing}
-        cookbook={editing === 'new' ? null : editing}
+        cookbook={editing && 'id' in editing ? editing : null}
+        name={editing && !('id' in editing) ? editing.name : undefined}
         onDone={(c) => {
           saveCookbook(c);
-          if (editing === 'new') say(`Added “${c.name}”`);
+          if (isNew) say(`Added “${c.name}”`);
           setEditing(null);
         }}
         onClosed={() => setEditing(null)}

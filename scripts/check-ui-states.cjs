@@ -2235,8 +2235,8 @@ async function swipeLeft(ctx, page, locator) {
     if (tiles.join(',') !== 'Dressings and sauces,Everything else,Grilling,Meat and poultry') throw new Error(`the cookbooks are ${JSON.stringify(tiles)}, not A–Z`);
     // a card: its soft colour, three recipes as plates, the name and the counts
     const metas = await page.locator(`${CUR} .ck-book-tile .ck-book-meta`).allTextContents();
-    if (metas.join(',') !== '0 recipes,6 recipes · 2 sections,2 recipes,Smart · 4 recipes') throw new Error(`the counts read ${JSON.stringify(metas)}`);
-    // issue #69: a smart cookbook's card has its sparkle, the others none
+    if (metas.join(',') !== '0 recipes,6 recipes · 2 sections,2 recipes,4 recipes') throw new Error(`the counts read ${JSON.stringify(metas)}`);
+    // issue #69: a smart cookbook's card has its sparkle after its name (not the word Smart), the others none
     if ((await page.locator(`${CUR} .ck-book-tile .ck-smart-mark`).count()) !== 1) throw new Error('the smart cookbook has no sparkle, or another has one');
     const plates = await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Everything else' }).locator('.ck-plate.ck-photo').count();
     if (plates !== 3) throw new Error(`Everything else's card shows ${plates} plates with photos, not 3`);
@@ -2784,8 +2784,12 @@ async function swipeLeft(ctx, page, locator) {
     await page.goto(BASE); await page.waitForTimeout(1200);
     await page.locator('.tabbar a[aria-label="Cookbooks"]').tap(); await page.waitForTimeout(900);
     await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Meat and poultry' }).tap(); await page.waitForTimeout(1200);
-    const filters = (await page.locator(`${CUR} .ck-book-hero-filters`).textContent()).trim();
-    if (filters !== 'Meat and poultry') throw new Error(`the header's filters read "${filters}"`);
+    // the sparkle after its name says what it is (as Apple marks a smart playlist), with Edit Filters
+    await page.locator(`${CUR} .ck-smart-about`).tap(); await page.waitForTimeout(700);
+    const about = (await page.locator(MENU_TITLE).textContent()).trim();
+    if (about !== 'Smart cookbook. It fills itself with every recipe that matches its filters: Meat and poultry.') throw new Error(`the sparkle says "${about}"`);
+    await page.screenshot({ path: path.join(OUT, '69a-smart-cookbook-about.png') });
+    await closeMenu();
     if ((await page.locator(`${CUR} .ck-card-grid .ck-card`).count()) !== 4) throw new Error('the smart cookbook doesn’t show its 4 meat recipes');
     // it fills itself: no adding recipes, and its ⋯ has no sections or Organize
     if (await page.locator(`${CUR} > .navbar a[aria-label="Add recipes"]`).count()) throw new Error('a smart cookbook has Add recipes');
@@ -2801,11 +2805,16 @@ async function swipeLeft(ctx, page, locator) {
   });
   // the user's direction: rows like a shop's Filter screen, each "Any" until set
   await step('69b-smart-filters', async () => {
-    await page.locator(`${CUR} .ck-book-hero-filters`).tap(); await page.waitForTimeout(900);
-    if ((await page.locator(`${FILTERS} .navbar .title`).first().textContent()).trim() !== 'Edit Filters') throw new Error('tapping the filters doesn’t open Edit Filters');
+    await page.locator(`${CUR} .ck-smart-about`).tap(); await page.waitForTimeout(700);
+    await page.locator(MENU_ROW, { hasText: 'Edit Filters' }).tap(); await page.waitForTimeout(900);
+    if ((await page.locator(`${FILTERS} .navbar .title`).first().textContent()).trim() !== 'Edit Filters') throw new Error('Edit Filters doesn’t open the filters');
+    // no name here: Rename does that
+    if (await page.locator(`${FILTERS} input`).count()) throw new Error('the filters screen has a name field');
     const rows = (await filterRows()).join('|');
     if (rows !== 'Type:Meat and poultry|Tags:Any|Name:Any|Total time:Any|Rating:Any|Cooked:Any|Source:Any') throw new Error(`the rows read ${rows}`);
-    if ((await filtersCount()) !== '4 recipes match. It fills itself as recipes change.') throw new Error(`the count reads "${await filtersCount()}"`);
+    if ((await filtersCount()) !== '4 recipes now') throw new Error(`the count reads "${await filtersCount()}"`);
+    // the recipes themselves, not just how many
+    if ((await page.locator(`${FILTERS} .ck-smart-preview .ck-smart-tile`).count()) !== 4) throw new Error('the matching recipes don’t show');
   });
   await step('69b2-smart-time-menu', async () => {
     await filterRow('Total time').tap(); await page.waitForTimeout(700);
@@ -2813,7 +2822,8 @@ async function swipeLeft(ctx, page, locator) {
     if (picks.join('|') !== 'Any|15 min or less|30 min or less|45 min or less|1 hr or less|2 hr or less') throw new Error(`Total time offers ${picks.join(', ')}`);
     await page.locator(MENU_ROW, { hasText: '45 min or less' }).tap(); await page.waitForTimeout(700);
     if (!(await filterRows()).includes('Total time:45 min or less')) throw new Error(`the row reads ${(await filterRows()).join(', ')}`);
-    if ((await filtersCount()) !== '3 recipes match. It fills itself as recipes change.') throw new Error(`at most 45 minutes, the count reads "${await filtersCount()}"`);
+    if ((await filtersCount()) !== '3 recipes now' || (await page.locator(`${FILTERS} .ck-smart-tile`).count()) !== 3) throw new Error(`at most 45 minutes, the count reads "${await filtersCount()}"`);
+    await page.locator(`${FILTERS} .ck-smart-preview`).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
   });
   await step('69c-smart-tags', async () => {
     await filterRow('Tags').tap(); await page.waitForTimeout(900);
@@ -2829,17 +2839,21 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('69d-smart-filters-saved', async () => {
     await filtersDone().tap(); await page.waitForTimeout(1200);
-    const filters = (await page.locator(`${CUR} .ck-book-hero-filters`).textContent()).trim();
-    if (filters !== 'Meat and poultry · 45 min or less') throw new Error(`after Done the filters read "${filters}"`);
+    await page.locator(`${CUR} .ck-smart-about`).tap(); await page.waitForTimeout(700);
+    const about = (await page.locator(MENU_TITLE).textContent()).trim();
+    if (!about.endsWith('its filters: Meat and poultry · 45 min or less.')) throw new Error(`after Done the sparkle says "${about}"`);
+    await closeMenu();
     if ((await page.locator(`${CUR} .ck-card-grid .ck-card`).count()) !== 3) throw new Error('the cookbook doesn’t follow its new filters');
   });
   await step('69e-new-smart-cookbook', async () => {
     await page.locator(`${CUR} > .navbar .link.back`).tap(); await page.waitForTimeout(900);
     await page.locator(`${CUR} > .navbar a[aria-label="New cookbook"]`).tap(); await page.waitForTimeout(600);
-    await page.locator(MENU_ROW, { hasText: 'New Smart Cookbook' }).tap(); await page.waitForTimeout(1000);
+    await page.locator(MENU_ROW, { hasText: 'New Smart Cookbook' }).tap(); await page.waitForTimeout(600);
+    // its name first, as New Cookbook asks; the filters screen has none
+    await prompt('Never made'); await page.waitForTimeout(300);
+    if ((await page.locator(`${FILTERS} .navbar .title`).first().textContent()).trim() !== 'Choose Filters') throw new Error('naming it doesn’t open its filters');
     if ((await filterRows()).some((r) => !r.endsWith(':Any'))) throw new Error(`a new smart cookbook starts with ${(await filterRows()).join(', ')}`);
     if ((await filtersCount()) !== 'Set a filter to say which recipes go in it.') throw new Error(`with nothing set, the count reads "${await filtersCount()}"`);
-    await page.locator(`${FILTERS} .ck-smart-name input`).fill('Never made');
     if (!(await filtersDone().getAttribute('class')).includes('disabled')) throw new Error('Done works with no filter set');
     await filterRow('Cooked').tap(); await page.waitForTimeout(600);
     await page.locator(MENU_ROW, { hasText: /^Never$/ }).tap(); await page.waitForTimeout(600);
@@ -2850,7 +2864,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.screenshot({ path: path.join(OUT, '69e-new-smart-cookbook-filters.png') });
     await filtersDone().tap(); await page.waitForTimeout(1300);
     if ((await page.locator(`${CUR} > .navbar .title`).textContent()).trim() !== 'Never made') throw new Error('Done doesn’t open the new smart cookbook');
-    if ((await page.locator(`${CUR} .ck-book-hero-filters`).textContent()).trim() !== 'Named “a” · Never made') throw new Error('the new cookbook’s filters read wrong');
+    if (!(await page.locator(`${CUR} .ck-smart-about`).count())) throw new Error('the new smart cookbook has no sparkle');
   });
   await step('69f-make-smart-offer', async () => {
     await page.locator(`${CUR} > .navbar .link.back`).tap(); await page.waitForTimeout(900);
@@ -2861,7 +2875,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${CUR} .ck-make-smart .button`, { hasText: 'Make it smart' }).tap(); await page.waitForTimeout(700);
     await page.locator('.dialog.modal-in .dialog-button', { hasText: 'OK' }).tap(); await page.waitForTimeout(1200);
     if (await page.locator(`${CUR} .ck-make-smart`).count()) throw new Error('the offer stays once it’s smart');
-    if ((await page.locator(`${CUR} .ck-book-hero-filters`).textContent()).trim() !== 'Sauces and dressings') throw new Error('made smart, its filters read wrong');
+    if (!(await page.locator(`${CUR} .ck-smart-about`).count())) throw new Error('made smart, it has no sparkle');
     if ((await page.locator(`${CUR} .ck-card-grid .ck-card`).count()) !== 1) throw new Error('made smart, it doesn’t show the tahini sauce');
     await expectToast('“Dressings and sauces” is smart now');
   });

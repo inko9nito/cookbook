@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Popup, Page, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListInput, ListButton, BlockFooter, f7 } from 'framework7-react';
+import { Popup, Page, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListButton, Block, BlockFooter, f7 } from 'framework7-react';
+import { ChefHat } from 'lucide-react';
+import { photoStyle } from './ui/photo';
 import Menu, { type MenuItem } from './ui/Menu';
 import TypeSheet from './TypeSheet';
 import TagFilterPopup from './TagFilterPopup';
 import { useStore } from '../data/store';
 import { emptyCookbook, recipeCount, type Cookbook } from '../lib/cookbook';
-import { newId } from '../lib/recipe';
+import { coverPhoto, newId } from '../lib/recipe';
 import { emptySmart, hasFilters, minutesText, onlyType, ROW_TEXT, smartRecipes, type Smart } from '../lib/smart';
 
 type Props = {
   opened: boolean;
   /** the smart cookbook whose filters these are; none: a new one */
   cookbook?: Cookbook | null;
+  /** a new one's name, asked first (`promptSmartName()`): the name isn't on this screen (Rename changes it) */
+  name?: string;
   onDone: (c: Cookbook) => void;
   onClosed: () => void;
 };
@@ -22,32 +26,39 @@ const TIMES = [15, 30, 45, 60, 120];
 const RATINGS = [2, 3, 4, 5];
 const MADE: Smart['made'][] = ['never', 1, 3, 5];
 
+/** New Smart Cookbook asks for its name first, as New Cookbook does; then the filters screen opens. */
+export function promptSmartName(onName: (name: string) => void) {
+  f7.dialog.prompt('Name it after what it gathers, like “Quick dinners”.', 'New Smart Cookbook', (name: string) => {
+    if (name.trim()) onName(name.trim().slice(0, 120));
+  });
+}
+
 /**
  * Issue #69: a smart cookbook's filters, as rows like a shop's Filter screen (the user's direction, from their
- * screenshots): a full-screen popup (Cancel / Done; it stacks like Add Recipes) with the name, then one row for each
- * thing it can filter by, its name on the left and what's set on the right ("Any" until then): Type (the type sheet),
- * Tags (Filter by Tag, any or all of them), Name and Source (words, asked in a prompt), Total time, Rating and Cooked
- * (menus). A recipe goes in when it matches every row that's set; under the rows, how many do, live. Done saves once
- * there's a name and a row is set. New Smart Cookbook and Edit Filters both open it.
+ * screenshots): a full-screen popup (Cancel / Done; it stacks like Add Recipes) with one row for each thing it can
+ * filter by, its name on the left and what's set on the right ("Any" until then): Type (the type sheet), Tags (Filter
+ * by Tag, any or all of them), Name and Source (words, asked in a prompt), Total time, Rating and Cooked (menus). A
+ * recipe goes in when it matches every row that's set; under the rows, the recipes that do, live, as photo tiles. No
+ * name field (the user: Rename does that; a new one's name is asked first). Done saves once a row is set. New Smart
+ * Cookbook and Edit Filters both open it.
  */
-export default function SmartCookbookPopup({ opened, cookbook, onDone, onClosed }: Props) {
+export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onClosed }: Props) {
   const { recipes, settings } = useStore();
   const types = settings.recipeTypes;
-  const [name, setName] = useState('');
   const [smart, setSmart] = useState<Smart>(emptySmart());
   const [picking, setPicking] = useState<Picking>(null);
   // each time it opens, it starts from the cookbook as it is
   useEffect(() => {
     if (!opened) return;
-    setName(cookbook?.name ?? '');
     setSmart(cookbook?.smart ?? emptySmart());
     setPicking(null);
   }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: Partial<Smart>) => setSmart((s) => ({ ...s, ...patch }));
   const any = hasFilters(smart);
-  const ready = !!name.trim() && any;
-  const n = smartRecipes(smart, recipes, types).length;
+  const ready = any;
+  const matching = smartRecipes(smart, recipes, types);
+  const n = matching.length;
   // every tag in use, A–Z, with how many recipes have it (Filter by Tag's rows)
   const tagCounts = new Map<string, number>();
   for (const r of recipes) for (const t of r.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
@@ -59,7 +70,7 @@ export default function SmartCookbookPopup({ opened, cookbook, onDone, onClosed 
     const forType = onlyType(kept);
     if (forType && cookbook?.smart?.forType === forType) kept.forType = forType;
     else delete kept.forType;
-    onDone({ ...(cookbook ?? emptyCookbook(name, newId)), name: name.trim(), smart: kept });
+    onDone({ ...(cookbook ?? emptyCookbook(name || 'Smart cookbook', newId)), smart: kept });
   };
 
   const words = (title: string, text: string, field: 'name' | 'source') =>
@@ -85,16 +96,13 @@ export default function SmartCookbookPopup({ opened, cookbook, onDone, onClosed 
           <NavLeft>
             <Link popupClose>Cancel</Link>
           </NavLeft>
-          <NavTitle>{cookbook ? 'Edit Filters' : 'New Smart Cookbook'}</NavTitle>
+          <NavTitle>{cookbook ? 'Edit Filters' : 'Choose Filters'}</NavTitle>
           <NavRight>
             <Link popupClose={ready} onClick={done} className={`ck-nav-primary${ready ? '' : ' disabled'}`}>
               Done
             </Link>
           </NavRight>
         </Navbar>
-        <List key="name" strongIos insetIos className="ck-smart-name">
-          <ListInput type="text" placeholder="Name, like “Quick dinners”" value={name} maxlength={120} clearButton onInput={(e: { target: { value: string } }) => setName(e.target.value)} />
-        </List>
         <List key="rows" strongIos insetIos dividersIos className="ck-smart-rows">
           {row('Type', ROW_TEXT.type(smart, types), () => setPicking('type'))}
           {row('Tags', ROW_TEXT.tags(smart), () => setPicking('tags'))}
@@ -109,9 +117,26 @@ export default function SmartCookbookPopup({ opened, cookbook, onDone, onClosed 
             <ListButton onClick={() => setSmart(emptySmart())}>Clear All</ListButton>
           </List>
         )}
+        {/* the recipes it will hold, live, as photo tiles (the user: show them, don't just count them) */}
         <BlockFooter key="count" className="ck-smart-count">
-          {any ? `${n ? recipeCount(n) : 'No recipes'} ${n === 1 ? 'matches' : 'match'}. It fills itself as recipes change.` : 'Set a filter to say which recipes go in it.'}
+          {!any ? 'Set a filter to say which recipes go in it.' : n ? `${recipeCount(n)} now` : 'No recipes match yet. It fills itself as recipes change.'}
         </BlockFooter>
+        {any && n > 0 && (
+          <Block key="matching" className="ck-smart-preview">
+            {matching.map((r) => (
+              <span key={r.id} className="ck-smart-tile">
+                {coverPhoto(r) ? (
+                  <span className="ck-smart-tile-photo ck-photo" style={photoStyle(coverPhoto(r))} aria-hidden="true" />
+                ) : (
+                  <span className="ck-smart-tile-photo ck-photo ck-photo-empty" aria-hidden="true">
+                    <ChefHat size={20} strokeWidth={1.5} />
+                  </span>
+                )}
+                <span className="ck-smart-tile-title">{r.title}</span>
+              </span>
+            ))}
+          </Block>
+        )}
 
         <Menu key="menu" opened={menu.length > 0} onClosed={() => setPicking((p) => (p === 'type' || p === 'tags' ? p : null))} groups={[menu]} />
         <TypeSheet

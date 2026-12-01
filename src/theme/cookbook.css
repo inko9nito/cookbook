@@ -898,18 +898,25 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
    the search field and over the list (the user found the gaps too big) */
 /* issue #69: smart cookbooks. The sparkle before "Smart" on a card or list row, and before the filters on its page (Tomato
    ink, the accent for text) */
-.ck-smart-mark { vertical-align: -2px; margin-right: 4px; color: var(--ck-accent-ink); }
-.ck-book-hero-filters { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 1.35; color: var(--ck-fg2); }
-.ck-book-hero-filters .ck-icon { flex: none; color: var(--ck-accent-ink); }
+/* a word and what's after it (a sparkle) stay on one line */
+.ck-nowrap { white-space: nowrap; }
+.ck-smart-mark { vertical-align: -1px; margin-left: 5px; color: var(--ck-accent-ink); }
+/* on its page, a button right after the name (36px to tap, the sparkle drawn at 22px) that explains it */
+.link.ck-smart-about { display: inline-flex; vertical-align: -6px; width: 36px; height: 36px; justify-content: center; align-items: center; margin-left: 4px; color: var(--ck-accent-ink); }
 /* a hand-made cookbook named for a type offers to become smart: a card with its question and two buttons under it */
 .block.ck-make-smart { margin: 12px 0; }
 .ck-sec-empty.ck-make-smart-card { flex-direction: column; align-items: stretch; gap: 12px; }
 .ck-sec-empty.ck-make-smart-card p { color: var(--ck-fg); }
 .ck-make-smart-buttons { display: flex; gap: 8px; }
 .ck-make-smart-buttons .button { gap: 6px; }
-/* the filters screen: rows like a shop's Filter screen, what's set at the right in the text colour ("Any" stays muted) */
+/* the filters screen: rows like a shop's Filter screen, what's set at the right in the text colour ("Any" stays muted);
+   under them, the recipes that match as photo tiles, three to a row */
 .list.ck-smart-rows .ck-smart-row-set .item-after { color: var(--ck-fg); }
 .list.ck-smart-clear { margin-top: 12px; }
+.block.ck-smart-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin: 8px 0 24px; }
+.ck-smart-tile { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.ck-smart-tile-photo { display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; }
+.ck-smart-tile-title { font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--ck-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .block.ck-tags-match { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
 .block.ck-tags-match .segmented { flex: none; width: auto; }
 .block.ck-tags-match .segmented .button { padding: 0 14px; }

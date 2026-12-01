@@ -13,7 +13,7 @@ import RecipeCard from '../components/ui/RecipeCard';
 import { CountSkeleton, RecipeGridSkeleton } from '../components/ui/Skeletons';
 import RecipePickerPopup from '../components/RecipePickerPopup';
 import EditCoverPopup from '../components/EditCoverPopup';
-import { CookbookPlates } from '../components/ui/CookbookTile';
+import { CookbookPlates, WithLastWord } from '../components/ui/CookbookTile';
 import OrganizePopup from '../components/OrganizePopup';
 import SmartCookbookPopup from '../components/SmartCookbookPopup';
 import { typeNamed, smartText, typeSmart } from '../lib/smart';
@@ -62,6 +62,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   const [choosingCover, setChoosingCover] = useState(false);
   const [organizing, setOrganizing] = useState(false);
   const [editingFilters, setEditingFilters] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const book = cookbooks.find((c) => c.id === f7route?.params.id);
   const sectionId = f7route?.params.sectionId ?? null;
@@ -330,19 +331,22 @@ export default function CookbookPage({ f7route, f7router }: Props) {
       {hero && (
         <div key="header" className="ck-book-hero" ref={headerRef}>
           <CookbookPlates photos={platePhotos(book, byId)} />
-          <h1 className="ck-book-hero-title">{name}</h1>
+          <h1 className="ck-book-hero-title">
+            <WithLastWord text={name}>
+              {/* issue #69: a smart cookbook's sparkle, right after its name (as Apple marks a smart playlist with an icon,
+                  not a word); tapping it says what it is and what fills it, with Edit Filters */}
+              {smart && (
+                <Link iconOnly className="ck-smart-about" onClick={() => setAboutOpen(true)} aria-label="Smart cookbook: what fills it">
+                  <Sparkles size={22} strokeWidth={2} aria-hidden="true" />
+                </Link>
+              )}
+            </WithLastWord>
+          </h1>
           <p className={`ck-book-hero-meta${titled ? ' ck-book-hero-meta-gone' : ''}`}>
             {count(searchable.length, 'recipe')}
             {book.sections.length > 0 && ` · ${count(book.sections.length, 'section')}`}
             {sortNote}
           </p>
-          {/* issue #69: what fills a smart cookbook, in words; tapping it edits its filters */}
-          {smart && (
-            <Link noLinkClass className="ck-book-hero-filters" onClick={() => setEditingFilters(true)}>
-              <Sparkles size={14} strokeWidth={2} className="ck-icon" aria-hidden="true" />
-              <span>{smartText(smart, types)}</span>
-            </Link>
-          )}
         </div>
       )}
       {hero && (
@@ -456,6 +460,13 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         ]}
       />
 
+      <Menu
+        key="about-menu"
+        opened={aboutOpen}
+        onClosed={() => setAboutOpen(false)}
+        title={smart ? `Smart cookbook. It fills itself with every recipe that matches its filters: ${smartText(smart, types)}.` : undefined}
+        groups={[[{ label: 'Edit Filters', icon: ListFilter, onClick: () => setEditingFilters(true) }]]}
+      />
       <Menu
         key="sort-menu"
         opened={sortOpen}

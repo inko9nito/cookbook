@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Page, Navbar, NavTitle, NavRight, Link, Block, Button, List, ListItem, f7 } from 'framework7-react';
 import { BookHeart, BookPlus, LayoutGrid, List as ListIcon, Plus, Sparkles } from 'lucide-react';
 import Menu from '../components/ui/Menu';
-import SmartCookbookPopup from '../components/SmartCookbookPopup';
+import SmartCookbookPopup, { promptSmartName } from '../components/SmartCookbookPopup';
 import { navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
-import CookbookTile, { CookbookThumb, SmartMark } from '../components/ui/CookbookTile';
+import CookbookTile, { CookbookThumb, SmartMark, WithLastWord } from '../components/ui/CookbookTile';
 import { CookbookGridSkeleton, CookbookListSkeleton, CountSkeleton } from '../components/ui/Skeletons';
 import { useCookbooks, useStore } from '../data/store';
 import { byName, colorOf, cookbookRecipeIds, emptyCookbook, existing, platePhotos, type Cookbook } from '../lib/cookbook';
@@ -42,13 +42,14 @@ export default function CookbooksPage({ f7router }: Props) {
   const empty = !loading && !loadError && sorted.length === 0;
   // issue #69: + offers a cookbook you fill or a smart one that fills itself from filters
   const [addOpen, setAddOpen] = useState(false);
-  const [smartOpen, setSmartOpen] = useState(false);
+  // a new smart cookbook's name, asked first; its filters screen is open while it's set
+  const [smartName, setSmartName] = useState<string | null>(null);
   const add = () => setAddOpen(true);
   const addPlain = () => promptNewCookbook((id) => f7router?.navigate(`/cookbook/${id}/`), saveCookbook);
   const about = (c: Cookbook) => {
     const ids = cookbookRecipeIds(c);
     const n = existing(ids, byId).length;
-    const meta = [c.smart ? 'Smart' : '', `${n} ${n === 1 ? 'recipe' : 'recipes'}`, c.sections.length ? `${c.sections.length} ${c.sections.length === 1 ? 'section' : 'sections'}` : ''];
+    const meta = [`${n} ${n === 1 ? 'recipe' : 'recipes'}`, c.sections.length ? `${c.sections.length} ${c.sections.length === 1 ? 'section' : 'sections'}` : ''];
     return { meta: meta.filter(Boolean).join(' · '), photos: platePhotos(c, byId) };
   };
 
@@ -79,19 +80,20 @@ export default function CookbooksPage({ f7router }: Props) {
         groups={[
           [
             { label: 'New Cookbook', icon: BookPlus, onClick: addPlain },
-            { label: 'New Smart Cookbook', icon: Sparkles, onClick: () => setSmartOpen(true) },
+            { label: 'New Smart Cookbook', icon: Sparkles, onClick: () => promptSmartName(setSmartName) },
           ],
         ]}
       />
       <SmartCookbookPopup
         key="smart"
-        opened={smartOpen}
+        opened={smartName !== null}
+        name={smartName ?? ''}
         onDone={(c) => {
           saveCookbook(c);
-          setSmartOpen(false);
+          setSmartName(null);
           f7router?.navigate(`/cookbook/${c.id}/`);
         }}
-        onClosed={() => setSmartOpen(false)}
+        onClosed={() => setSmartName(null)}
       />
 
       {/* keys: Page leaves out the blocks that aren't shown and lists the rest by position (see RecipesPage) */}
@@ -134,10 +136,9 @@ export default function CookbooksPage({ f7router }: Props) {
           {sorted.map((c) => {
             const { meta, photos } = about(c);
             return (
-              <ListItem key={c.id} link={`/cookbook/${c.id}/`} title={c.name}>
-                <span slot="footer">
-                  <SmartMark smart={!!c.smart} />
-                  {meta}
+              <ListItem key={c.id} link={`/cookbook/${c.id}/`} footer={meta}>
+                <span slot="title">
+                  <WithLastWord text={c.name}>{c.smart && <SmartMark smart />}</WithLastWord>
                 </span>
                 <span slot="media">
                   <CookbookThumb color={colorOf(c)} photo={photos[0]} />

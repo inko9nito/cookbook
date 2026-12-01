@@ -76,7 +76,7 @@ export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onC
         {/* how many are ticked, and Clear, above the list: quick to reach however long it is */}
         {ticked.length > 0 && (
           <Block key="picked" className="ck-tags-picked">
-            <span>{ticked.length === 1 ? '1 tag ticked' : `${ticked.length} tags ticked`}</span>
+            <span>{ticked.length === 1 ? '1 tag selected' : `${ticked.length} tags selected`}</span>
             <Link onClick={() => setTicked([])} className="ck-tags-clear-link">
               Clear
             </Link>

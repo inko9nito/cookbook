@@ -588,7 +588,7 @@ async function swipeLeft(ctx, page, locator) {
     const firstRows = await page.locator(`${TAGS_POP} .ck-tags-list li .item-title`).allTextContents();
     if (firstRows.slice(0, 2).join() !== 'Dinner,Quick') throw new Error(`the ticked tags aren't first: ${firstRows.join(', ')}`);
     const picked = await page.locator(`${TAGS_POP} .ck-tags-picked`).evaluate((b) => [...b.children].map((c) => c.textContent.trim()).join('|'));
-    if (picked !== '2 tags ticked|Clear') throw new Error(`above the list: "${picked}"`);
+    if (picked !== '2 tags selected|Clear') throw new Error(`above the list: "${picked}"`);
     await page.locator(`${TAGS_POP} .ck-tags-clear-link`).tap();
     if (await page.locator(`${TAGS_POP} .ck-tags-picked`).count()) throw new Error('the ticked line stays after Clear');
     await tagsDone();

@@ -108,7 +108,7 @@ describe('cookbooks in the database', () => {
 
   // issue #69: a smart cookbook keeps its filters and never recipes or sections, whatever the phone sends
   test('a smart cookbook keeps its filters, no recipes or sections', async () => {
-    const smart = { ...emptySmart(), type: 'soup', tags: ['quick'], tagMode: 'all' as const, maxMinutes: 30, made: 'never' as const };
+    const smart = { ...emptySmart(), types: ['soup'], tags: ['quick'], tagMode: 'all' as const, tagsNot: ['vegan'], nameNot: 'curry', maxMinutes: 30, made: 'never' as const };
     const saved = await saveCookbook(db, A, book({ id: 'sm1', name: 'Soup', smart }));
     expect(saved).toMatchObject({ id: 'sm1', smart, recipeIds: [], sections: [] });
     expect((await listCookbooks(db, A)).find((c) => c.id === 'sm1')?.smart).toEqual(smart);

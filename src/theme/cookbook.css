@@ -920,7 +920,12 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 .list.ck-choices .ck-choice-space { display: inline-block; width: 18px; }
 .list.ck-choices .ck-choice-media .ck-icon { color: var(--ck-fg2); }
 .list.ck-choices .item-after { color: var(--ck-fg2); }
-.navbar .link.ck-smart-any { gap: 4px; }
+/* Any in a rule page's bar: Tomato ink, as Show all on the type sheet, with room around its words */
+html.ios .navbar .right .link.ck-smart-any { gap: 4px; padding: 0 16px; color: var(--ck-accent-ink); }
+.list.ck-choices .ck-choice-out { color: var(--ck-error); }
+/* "Match" before a switch (Match All rules / Any rule, Match Any / All tags) */
+.ck-smart-match-label { font-size: 15px; color: var(--ck-fg2); }
+.block.ck-tags-match.ck-smart-match { justify-content: flex-start; gap: 12px; }
 .block.ck-smart-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin: 8px 0 24px; }
 .ck-smart-tile { display: grid; gap: 6px; align-content: start; min-width: 0; }
 .ck-smart-tile-photo { display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; }

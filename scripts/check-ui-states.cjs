@@ -2843,30 +2843,42 @@ async function swipeLeft(ctx, page, locator) {
     const any = await page.locator(`${FPAGE} .ck-smart-tile`).count();
     if (any <= all) throw new Error(`Any filter shows ${any} recipes, All filters ${all}`);
     await page.locator(`${FPAGE} .ck-smart-match .button`, { hasText: 'All rules' }).tap(); await page.waitForTimeout(500);
+    if ((await page.locator(`${FPAGE} .ck-smart-match-label`).textContent()).trim() !== 'Match') throw new Error('the switch isn’t prefaced with Match');
+    // the user: some in, some out. A tap takes a choice in (✓), the next leaves it out (⊘), the next clears it
     await openFilter('Type');
-    await page.locator(`${FPAGE} .ck-smart-match .button`, { hasText: 'Is not' }).tap(); await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(OUT, '69b3-smart-type-not.png') });
+    if (!(await page.locator(`${FPAGE} .ck-choices-hint`).count())) throw new Error('the Type page doesn’t say how to leave one out');
+    await choose('Seafood'); await choose('Seafood');
+    if ((await page.locator(`${FPAGE} .ck-choices li:has(.ck-choice-out) .item-title`).allTextContents()).join() !== 'Seafood') throw new Error('two taps don’t leave Seafood out');
+    await page.screenshot({ path: path.join(OUT, '69b3-smart-type-in-out.png') });
     await backToFilters();
-    if (!(await filterRows()).includes('Type:Not Meat and poultry')) throw new Error(`the Type row reads ${(await filterRows()).join(', ')}`);
+    if (!(await filterRows()).includes('Type:Meat and poultry, not Seafood')) throw new Error(`the Type row reads ${(await filterRows()).join(', ')}`);
     await openFilter('Type');
-    await page.locator(`${FPAGE} .ck-smart-match .button`, { hasText: /^Is$/ }).tap(); await page.waitForTimeout(300);
+    await choose('Seafood');
+    if (await page.locator(`${FPAGE} .ck-choices li:has(.ck-choice-out)`).count()) throw new Error('a third tap doesn’t clear it');
     await backToFilters();
-    if (!(await filterRows()).includes('Type:Meat and poultry')) throw new Error('Is doesn’t put the type back');
+    if (!(await filterRows()).includes('Type:Meat and poultry')) throw new Error('clearing Seafood doesn’t put the row back');
   });
   await step('69c-smart-tags', async () => {
     await openFilter('Tags');
+    if ((await page.locator(`${FPAGE} .ck-smart-match-label`).textContent()).trim() !== 'Match') throw new Error('Any / All isn’t prefaced with Match');
     await choose('Dinner');
+    await choose('Holiday'); await choose('Holiday');
     await backToFilters();
-    if (!(await filterRows()).includes('Tags:Dinner')) throw new Error(`the Tags row reads ${(await filterRows()).join(', ')}`);
-    // None: the recipes without it
+    if (!(await filterRows()).includes('Tags:Dinner, not Holiday')) throw new Error(`the Tags row reads ${(await filterRows()).join(', ')}`);
+    // Any in the bar (Tomato) clears it and goes back
     await openFilter('Tags');
-    await page.locator(`${FPAGE} .ck-smart-match .button`, { hasText: 'None' }).tap(); await page.waitForTimeout(300);
-    await backToFilters();
-    if (!(await filterRows()).includes('Tags:Not Dinner')) throw new Error(`with None, the Tags row reads ${(await filterRows()).join(', ')}`);
-    // Any in the bar clears it and goes back
-    await openFilter('Tags');
+    const color = await page.locator(`${FPAGE} .navbar .ck-smart-any`).evaluate((e) => getComputedStyle(e).color);
+    if (color !== 'rgb(196, 66, 28)') throw new Error(`Any is ${color}, not Tomato ink`);
     await page.locator(`${FPAGE} .navbar .ck-smart-any`).tap(); await page.waitForTimeout(900);
     if (!(await filterRows()).includes('Tags:Any')) throw new Error('Any doesn’t clear the tags');
+    // a name with some words and not others
+    await openFilter('Name');
+    await page.locator(`${FPAGE} input`).nth(0).fill('chicken');
+    await page.locator(`${FPAGE} input`).nth(1).fill('zucchini'); await page.waitForTimeout(300);
+    await backToFilters();
+    if (!(await filterRows()).includes('Name:“chicken”, not “zucchini”')) throw new Error(`the Name row reads ${(await filterRows()).join(', ')}`);
+    await openFilter('Name');
+    await page.locator(`${FPAGE} .navbar .ck-smart-any`).tap(); await page.waitForTimeout(900);
   });
   await step('69d-smart-filters-saved', async () => {
     await filtersDone().tap(); await page.waitForTimeout(1200);

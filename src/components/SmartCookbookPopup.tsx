@@ -3,7 +3,7 @@ import {
   Popup, Page, View, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListInput, ListButton, Block, BlockFooter,
   Searchbar, Segmented, Button, f7,
 } from 'framework7-react';
-import { Check, ChefHat } from 'lucide-react';
+import { Ban, Check, ChefHat } from 'lucide-react';
 import { photoStyle } from './ui/photo';
 import { typeIcon } from './ui/typeIcons';
 import { useStore } from '../data/store';
@@ -59,13 +59,13 @@ const labelOf = (f: Field) => FIELDS.find((x) => x.field === f)!.label;
 
 /** What each filter's page clears back to (its Any). */
 const ANY: Record<Field, Partial<Smart>> = {
-  type: { type: null, typeNot: false },
-  tags: { tags: [], tagMode: 'any' },
-  name: { name: '' },
+  type: { types: [], typesNot: [] },
+  tags: { tags: [], tagsNot: [], tagMode: 'any' },
+  name: { name: '', nameNot: '' },
   time: { maxMinutes: null },
   rating: { minRating: null },
   made: { made: null },
-  source: { source: '' },
+  source: { sources: [], sourcesNot: [] },
 };
 
 /** The first page: one row per rule, "Any" until set; All / Any rule; Clear All; the recipes that match, live. */
@@ -90,6 +90,7 @@ function FiltersStep({ f7router }: { f7router?: { navigate: (url: string) => voi
       {/* all the rules set (the default) or any of them: only once there are two */}
       {filterCount(s.smart) > 1 && (
         <Block key="match" className="ck-tags-match ck-smart-match">
+          <span className="ck-smart-match-label">Match</span>
           <Segmented strong>
             <Button active={s.smart.match === 'all'} onClick={() => s.set({ match: 'all' })}>
               All rules
@@ -135,26 +136,45 @@ function FiltersStep({ f7router }: { f7router?: { navigate: (url: string) => voi
   );
 }
 
+/** In (✓, any of these), out (⊘, none of these), or neither: a tap moves a choice to the next. */
+type InOut = 'in' | 'out' | null;
+const nextOf = (state: InOut): InOut => (state === null ? 'in' : state === 'in' ? 'out' : null);
+
 /**
- * A choice on a filter's page: its name (an icon before it for a type), how many recipes it matches, ✓ when picked. A
- * function, not a component: Framework7's List only lays out its own ListItems as rows.
+ * A choice on a rule's page: its name (an icon before it for a type), how many recipes it matches, ✓ when it's in, ⊘
+ * when it's left out. A function, not a component: Framework7's List only lays out its own ListItems as rows.
  */
-function choice({ key, label, count, on, icon: Icon, onClick }: { key: string; label: string; count: number; on: boolean; icon?: ReturnType<typeof typeIcon>; onClick: () => void }) {
+function choice({ key, label, count, state, icon: Icon, onClick }: { key: string; label: string; count: number; state: InOut; icon?: ReturnType<typeof typeIcon>; onClick: () => void }) {
   return (
-    <ListItem key={key} link="#" noChevron title={label} after={String(count)} className={`ck-choice${on ? ' ck-choice-on' : ''}`} onClick={onClick}>
+    <ListItem key={key} link="#" noChevron title={label} after={String(count)} className={`ck-choice${state ? ` ck-choice-is-${state}` : ''}`} onClick={onClick}>
       <span slot="media" className="ck-choice-media">
-        {on ? <Check size={18} strokeWidth={2.25} className="ck-choice-check" role="img" aria-label="Picked" /> : <span className="ck-choice-space" />}
+        {state === 'in' ? (
+          <Check size={18} strokeWidth={2.25} className="ck-choice-check" role="img" aria-label="In" />
+        ) : state === 'out' ? (
+          <Ban size={18} strokeWidth={2} className="ck-choice-out" role="img" aria-label="Left out" />
+        ) : (
+          <span className="ck-choice-space" />
+        )}
         {Icon && <Icon size={18} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />}
       </span>
     </ListItem>
   );
 }
 
+/** The choices that can be in or out: the types, the tags in use, the sources in use. */
+const IN_OUT = {
+  type: { ins: 'types', outs: 'typesNot' },
+  tags: { ins: 'tags', outs: 'tagsNot' },
+  source: { ins: 'sources', outs: 'sourcesNot' },
+} as const;
+
 /**
- * A filter's page, slid in from its row (the user's direction, from their recording of a shop's Filter screen): the
- * filter's name with a back arrow, Any at the right (clears it and goes back; ✓ while it's Any), then its choices as one
- * list, each with how many recipes it matches and ✓ when picked: every filter the same way. Type adds Is / Is not,
- * Tags Any / All / None and a search field, Source a search field; Name is words typed.
+ * A rule's page, slid in from its row (the user's direction, from their recording of a shop's Filter screen): the
+ * rule's name with a back arrow, Any at the right (clears it and goes back; ✓ while it's Any), then its choices as one
+ * list, each with how many recipes it matches: every rule the same way. Type, Tags and Source take some in and leave
+ * some out (the user: "it can have these words but not these"): a tap puts a choice in (✓), the next leaves it out
+ * (⊘), the next clears it, and a line under the list says so. Tags adds Match Any / All and a search field, Source a
+ * search field; Name is words typed, the ones it has and the ones it doesn't.
  */
 function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field } }; f7router?: { back: () => void } }) {
   const s = useFilters();
@@ -162,52 +182,55 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
   const [query, setQuery] = useState('');
   const count = (patch: Partial<Smart>) => s.recipes.filter((r) => matches(r, { ...emptySmart(), ...patch }, s.types)).length;
   const isAny = !FIELDS.find((x) => x.field === field)!.text(s.smart, s.types);
+  const hint = (
+    <BlockFooter key="hint" className="ck-choices-hint">
+      Tap once to take it in, again to leave it out.
+    </BlockFooter>
+  );
 
   let body: ReactNode = null;
-  if (field === 'type') {
-    body = [
-      <Block key="not" className="ck-tags-match ck-smart-match">
-        <Segmented strong>
-          <Button active={!s.smart.typeNot} onClick={() => s.set({ typeNot: false })}>
-            Is
-          </Button>
-          <Button active={s.smart.typeNot} onClick={() => s.set({ typeNot: true })}>
-            Is not
-          </Button>
-        </Segmented>
-      </Block>,
-      <List key="choices" strongIos insetIos dividersIos className="ck-choices">
-        {s.types.map((t) => (
-          choice({ key: t.id, label: t.name, icon: typeIcon(t), count: count({ type: t.id }), on: s.smart.type === t.id, onClick: () => s.set({ type: s.smart.type === t.id ? null : t.id }) })
-        ))}
-      </List>,
-    ];
-  } else if (field === 'tags' || field === 'source') {
-    // every tag, or every source, in use, A–Z; the picked ones first, so they're in sight
-    const counts = new Map<string, number>();
-    for (const r of s.recipes) {
-      const values = field === 'tags' ? r.tags : r.source.trim() ? [r.source.trim()] : [];
-      for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  if (field === 'type' || field === 'tags' || field === 'source') {
+    const { ins, outs } = IN_OUT[field];
+    const inList = s.smart[ins] as string[];
+    const outList = s.smart[outs] as string[];
+    const stateOf = (v: string): InOut => (inList.includes(v) ? 'in' : outList.includes(v) ? 'out' : null);
+    const tap = (v: string) => {
+      const next = nextOf(stateOf(v));
+      s.set({ [ins]: [...inList.filter((x) => x !== v), ...(next === 'in' ? [v] : [])], [outs]: [...outList.filter((x) => x !== v), ...(next === 'out' ? [v] : [])] });
+    };
+    // a type's choices are the user's types in their order; tags and sources are the ones in use, A–Z, the picked
+    // ones first so they're in sight
+    let rows: { value: string; label: string; n: number; icon?: ReturnType<typeof typeIcon> }[];
+    if (field === 'type') {
+      rows = s.types.map((t) => ({ value: t.id, label: t.name, n: count({ types: [t.id] }), icon: typeIcon(t) }));
+    } else {
+      const counts = new Map<string, number>();
+      for (const r of s.recipes) {
+        const values = field === 'tags' ? r.tags : r.source.trim() ? [r.source.trim()] : [];
+        for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+      }
+      const words = searchWords(query);
+      const found = [...counts].sort(([a], [b]) => a.localeCompare(b)).filter(([v]) => words.every((w) => v.toLowerCase().includes(w)));
+      const picked = (v: string) => inList.includes(v) || outList.includes(v);
+      rows = [...found.filter(([v]) => picked(v)), ...found.filter(([v]) => !picked(v))].map(([v, n]) => ({ value: v, label: field === 'tags' ? titleCase(v) : v, n }));
     }
-    const picked = field === 'tags' ? s.smart.tags : s.smart.source ? [s.smart.source] : [];
-    const words = searchWords(query);
-    const all = [...counts].sort(([a], [b]) => a.localeCompare(b)).filter(([v]) => words.every((w) => v.toLowerCase().includes(w)));
-    const shown = [...all.filter(([v]) => picked.includes(v)), ...all.filter(([v]) => !picked.includes(v))];
-    const tap = (v: string) =>
-      field === 'tags' ? s.set({ tags: picked.includes(v) ? picked.filter((x) => x !== v) : [...picked, v] }) : s.set({ source: picked.includes(v) ? '' : v });
     body = [
-      <div key="search" className="ck-link-search">
-        <Searchbar
-          customSearch
-          backdrop={false}
-          disableButton={false}
-          placeholder={field === 'tags' ? 'Search tags' : 'Search sources'}
-          onSearchbarSearch={(_sb, q) => setQuery(String(q ?? ''))}
-          onSearchbarClear={() => setQuery('')}
-        />
-      </div>,
+      field !== 'type' && (
+        <div key="search" className="ck-link-search">
+          <Searchbar
+            customSearch
+            backdrop={false}
+            disableButton={false}
+            placeholder={field === 'tags' ? 'Search tags' : 'Search sources'}
+            onSearchbarSearch={(_sb, q) => setQuery(String(q ?? ''))}
+            onSearchbarClear={() => setQuery('')}
+          />
+        </div>
+      ),
+      // several tags taken in: a recipe needs any of them (the default) or all of them
       field === 'tags' && (
         <Block key="mode" className="ck-tags-match ck-smart-match">
+          <span className="ck-smart-match-label">Match</span>
           <Segmented strong>
             <Button active={s.smart.tagMode === 'any'} onClick={() => s.set({ tagMode: 'any' })}>
               Any
@@ -215,29 +238,46 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
             <Button active={s.smart.tagMode === 'all'} onClick={() => s.set({ tagMode: 'all' })}>
               All
             </Button>
-            <Button active={s.smart.tagMode === 'none'} onClick={() => s.set({ tagMode: 'none' })}>
-              None
-            </Button>
           </Segmented>
         </Block>
       ),
       <List key="choices" strongIos insetIos dividersIos className="ck-choices">
-        {shown.map(([v, n]) => (
-          choice({ key: v, label: field === 'tags' ? titleCase(v) : v, count: n, on: picked.includes(v), onClick: () => tap(v) })
-        ))}
+        {rows.map((row) => choice({ key: row.value, label: row.label, count: row.n, state: stateOf(row.value), icon: row.icon, onClick: () => tap(row.value) }))}
       </List>,
-      !shown.length && (
+      rows.length > 0 && hint,
+      !rows.length && (
         <BlockFooter key="none" className="ck-not-found">
-          {counts.size ? 'Nothing found' : field === 'tags' ? 'No tags yet. Add them in a recipe’s editor.' : 'No sources yet.'}
+          {query ? 'Nothing found' : field === 'tags' ? 'No tags yet. Add them in a recipe’s editor.' : 'No sources yet.'}
         </BlockFooter>
       ),
     ];
   } else if (field === 'name') {
     body = [
-      <List key="words" strongIos insetIos className="ck-smart-words">
-        <ListInput type="text" placeholder="Words in the name, like “chicken”" value={s.smart.name} maxlength={120} clearButton onInput={(e: { target: { value: string } }) => s.set({ name: e.target.value })} />
+      <List key="words" strongIos insetIos dividersIos className="ck-smart-words">
+        <ListInput
+          type="text"
+          label="Has these words"
+          placeholder="Like “chicken”"
+          value={s.smart.name}
+          maxlength={120}
+          clearButton
+          onInput={(e: { target: { value: string } }) => s.set({ name: e.target.value })}
+        />
+        <ListInput
+          type="text"
+          label="Doesn’t have these words"
+          placeholder="Like “curry”"
+          value={s.smart.nameNot}
+          maxlength={120}
+          clearButton
+          onInput={(e: { target: { value: string } }) => s.set({ nameNot: e.target.value })}
+        />
       </List>,
-      <BlockFooter key="about">{s.smart.name.trim() ? `${recipeCount(count({ name: s.smart.name }))} with these words in their name.` : 'Recipes with these words in their name.'}</BlockFooter>,
+      <BlockFooter key="about">
+        {hasFilters({ ...emptySmart(), name: s.smart.name, nameNot: s.smart.nameNot })
+          ? `${recipeCount(count({ name: s.smart.name, nameNot: s.smart.nameNot }))} with names like that.`
+          : 'A recipe goes in when its name has all the first words and none of the others.'}
+      </BlockFooter>,
     ];
   } else {
     const choices: { label: string; patch: Partial<Smart>; on: boolean }[] =
@@ -248,9 +288,7 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
           : (['never', 1, 3, 5] as const).map((m) => ({ label: ROW_TEXT.made({ ...emptySmart(), made: m }), patch: { made: m }, on: s.smart.made === m }));
     body = (
       <List key="choices" strongIos insetIos dividersIos className="ck-choices">
-        {choices.map((c) => (
-          choice({ key: c.label, label: c.label, count: count(c.patch), on: c.on, onClick: () => s.set(c.on ? ANY[field] : c.patch) })
-        ))}
+        {choices.map((c) => choice({ key: c.label, label: c.label, count: count(c.patch), state: c.on ? 'in' : null, onClick: () => s.set(c.on ? ANY[field] : c.patch) }))}
       </List>
     );
   }
@@ -261,7 +299,7 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
         <NavLeft backLink="Back" />
         <NavTitle>{labelOf(field)}</NavTitle>
         <NavRight>
-          {/* Any: this filter cleared, ✓ while it is (the recording's ✓ All) */}
+          {/* Any: this rule cleared, ✓ while it is (the recording's ✓ All); Tomato text, as Show all on the type sheet */}
           <Link
             className={`ck-smart-any${isAny ? ' ck-smart-any-on' : ''}`}
             onClick={() => {
@@ -313,7 +351,7 @@ export default function SmartCookbookPopup({ opened, cookbook, name, onDone, onC
   const ready = hasFilters(smart);
   const done = () => {
     if (!ready) return;
-    const kept: Smart = { ...smart, name: smart.name.trim(), source: smart.source.trim() };
+    const kept: Smart = { ...smart, name: smart.name.trim(), nameNot: smart.nameNot.trim() };
     const forType = onlyType(kept);
     if (forType && cookbook?.smart?.forType === forType) kept.forType = forType;
     else delete kept.forType;

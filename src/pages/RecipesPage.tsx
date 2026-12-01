@@ -53,9 +53,11 @@ export default function RecipesPage({ f7router }: Props) {
   const typeName = filterType === NO_TYPE ? 'No type' : types.find((t) => t.id === filterType)?.name;
   const ofType = (r: (typeof recipes)[number]) => !filterType || (filterType === NO_TYPE ? !typeOf(r, types) : typeOf(r, types)?.id === filterType);
   const hasTags = (r: (typeof recipes)[number]) => !tags.length || (matchAny ? tags.some((t) => r.tags.includes(t)) : tags.every((t) => r.tags.includes(t)));
-  // the tags named in the button and the count: "Quick", "Quick or Holiday" (any), "Quick and Holiday" (all), "3 tags"
-  const tagsName = tags.length > 2 ? `${tags.length} tags` : tags.map(label).join(matchAny ? ' or ' : ' and ');
-  const filterName = [typeName, tags.length > 2 ? `${tagsName}${matchAny ? ' (any)' : ' (all)'}` : tagsName].filter(Boolean).join(' · ');
+  // the button: one tag by name, several by how many ("Dinner and Quick" read as one tag); the count line lists them
+  // with commas and says how they match: "Dinner, Quick (all)", "4 tags (any)"
+  const tagsName = tags.length === 1 ? label(tags[0]) : tags.length ? `${tags.length} tags` : '';
+  const tagsListed = tags.length > 3 ? `${tags.length} tags` : tags.map(label).join(', ');
+  const filterName = [typeName, tags.length > 1 ? `${tagsListed} (${matchAny ? 'any' : 'all'})` : tagsListed].filter(Boolean).join(' · ');
   const setType = (filterType: string | null) => changeSettings({ filterType });
 
   const shown = sortRecipes(recipes.filter((r) => ofType(r) && hasTags(r)), sort);

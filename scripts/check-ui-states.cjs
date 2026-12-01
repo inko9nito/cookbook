@@ -530,9 +530,9 @@ async function swipeLeft(ctx, page, locator) {
   await step('02c-filter-remembered', async () => {
     await page.reload();
     await page.waitForTimeout(1200);
-    if ((await filterButtons()).join('|') !== 'Meat and poultry*|Dinner and Quick*') throw new Error(`after reopening, the buttons read ${(await filterButtons()).join(', ')}`);
+    if ((await filterButtons()).join('|') !== 'Meat and poultry*|2 tags*') throw new Error(`after reopening, the buttons read ${(await filterButtons()).join(', ')}`);
     const note = (await page.locator(`${CUR} .ck-count`).textContent()).trim();
-    if (note !== '1 of 6 recipes · Meat and poultry · Dinner and Quick · Newest first') throw new Error(`the count reads "${note}"`);
+    if (note !== '1 of 6 recipes · Meat and poultry · Dinner, Quick (all) · Newest first') throw new Error(`the count reads "${note}"`);
   });
   // issue #175: a new recipe the filter hides says so only by the count, but its "Added" toast opens it
   await step('02d-new-recipe-hidden-by-filter', async () => {
@@ -541,7 +541,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${CUR} input[placeholder="Name of recipe"]`).fill('Hidden by the filter');
     await page.locator(`${CUR} .navbar a`, { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
     const note = (await page.locator(`${CUR} .ck-count`).textContent()).trim();
-    if (note !== '1 of 7 recipes · Meat and poultry · Dinner and Quick · Newest first') throw new Error(`after adding one, the count reads "${note}"`);
+    if (note !== '1 of 7 recipes · Meat and poultry · Dinner, Quick (all) · Newest first') throw new Error(`after adding one, the count reads "${note}"`);
     if (await page.locator(`${CUR} .ck-card`, { hasText: 'Hidden by the filter' }).count()) throw new Error('the filter shows an untyped recipe');
     await expectToast('Added “Hidden by the filter”');
     if (!(await page.locator('.toast.modal-in .ck-toast-chevron').count())) throw new Error('the toast has no chevron to say it opens the recipe');

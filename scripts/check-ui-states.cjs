@@ -587,13 +587,13 @@ async function swipeLeft(ctx, page, locator) {
     // the ticked tags come first, and Clear sits above the list with how many are ticked
     const firstRows = await page.locator(`${TAGS_POP} .ck-tags-list li .item-title`).allTextContents();
     if (firstRows.slice(0, 2).join() !== 'Dinner,Quick') throw new Error(`the ticked tags aren't first: ${firstRows.join(', ')}`);
-    const picked = await page.locator(`${TAGS_POP} .ck-tags-picked`).evaluate((b) => [...b.children].map((c) => c.textContent.trim()).join('|'));
-    if (picked !== '2 tags selected|Clear') throw new Error(`above the list: "${picked}"`);
+    const picked = await page.locator(`${TAGS_POP} .ck-tags-match .ck-tags-picked`).evaluate((b) => [...b.children].map((c) => c.textContent.trim()).join('|'));
+    if (picked !== '2 selected|Clear') throw new Error(`beside Any/All: "${picked}"`);
     const listTop = () => page.locator(`${TAGS_POP} .ck-tags-list`).evaluate((l) => Math.round(l.getBoundingClientRect().top));
     const before = await listTop();
     await page.locator(`${TAGS_POP} .ck-tags-clear-link`).tap(); await page.waitForTimeout(200);
-    const after = await page.locator(`${TAGS_POP} .ck-tags-picked`).evaluate((b) => [b.children[0].textContent.trim(), getComputedStyle(b.children[1]).visibility].join('|'));
-    if (after !== 'No tags selected|hidden') throw new Error(`after Clear, above the list: "${after}"`);
+    const after = await page.locator(`${TAGS_POP} .ck-tags-picked`).evaluate((b) => getComputedStyle(b).visibility);
+    if (after !== 'hidden') throw new Error('the count and Clear still show after Clear');
     // the line stays, so the list doesn't move as tags are selected or cleared
     if ((await listTop()) !== before) throw new Error('clearing moved the list');
     await tagsDone();

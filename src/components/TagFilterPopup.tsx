@@ -62,7 +62,8 @@ export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onC
             onSearchbarClear={() => setQuery('')}
           />
         </div>
-        {/* several tags: recipes with any of them (the default) or with all of them */}
+        {/* one row: several tags match any of them (the default) or all of them; at its right how many are selected, and
+            Clear (quick to reach however long the list; hidden but keeping its space with none, so nothing shifts) */}
         <Block key="match" className="ck-tags-match">
           <Segmented strong>
             <Button active={match === 'any'} onClick={() => setMatch('any')}>
@@ -72,14 +73,12 @@ export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onC
               All tags
             </Button>
           </Segmented>
-        </Block>
-        {/* how many are selected, and Clear, above the list: quick to reach however long it is. Always there (Clear only
-            hidden with none), so selecting the first tag doesn't push the list down */}
-        <Block key="picked" className="ck-tags-picked">
-          <span>{!ticked.length ? 'No tags selected' : ticked.length === 1 ? '1 tag selected' : `${ticked.length} tags selected`}</span>
-          <Link onClick={() => setTicked([])} className={`ck-tags-clear-link${ticked.length ? '' : ' ck-hidden'}`} aria-hidden={!ticked.length}>
-            Clear
-          </Link>
+          <span className={`ck-tags-picked${ticked.length ? '' : ' ck-hidden'}`} aria-hidden={!ticked.length}>
+            <span>{ticked.length} selected</span>
+            <Link onClick={() => setTicked([])} className="ck-tags-clear-link">
+              Clear
+            </Link>
+          </span>
         </Block>
         <List key="tags" strongIos insetIos dividersIos className="ck-tags-list">
           {shown.map(({ tag, count }) => (

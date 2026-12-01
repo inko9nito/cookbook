@@ -891,10 +891,15 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 /* issue #69: a recipe's type, with its icon as on its tile */
 .chip.ck-chip.ck-type-chip { gap: 6px; color: var(--ck-fg); }
 .chip.ck-chip.ck-type-chip .ck-icon { color: var(--ck-fg2); }
-/* Filter by Tag (#69): how many tags are ticked, and Clear at the right, just above the list */
-.block.ck-tags-picked { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; font-size: 14px; color: var(--ck-fg2); }
-.block.ck-tags-picked .link { font-weight: 600; }
-.block.ck-tags-picked .link.ck-hidden { visibility: hidden; } /* keeps its space: the line never changes height */
+/* Filter by Tag (#69): Any tag | All tags and, at the right, how many are selected and Clear, on one row; close under
+   the search field and over the list (the user found the gaps too big) */
+.block.ck-tags-match { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
+.block.ck-tags-match .segmented { flex: none; width: auto; }
+.block.ck-tags-match .segmented .button { padding: 0 14px; }
+.ck-tags-picked { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ck-fg2); white-space: nowrap; }
+.ck-tags-picked .link { font-weight: 600; }
+.ck-tags-picked.ck-hidden { visibility: hidden; } /* keeps its space: nothing moves as tags are selected */
+.popup.ck-tags-popup .list.ck-tags-list { margin-top: 0; }
 /* the editor's Type row: the type's icon before its name */
 .ck-type-after { display: inline-flex; align-items: center; gap: 6px; }
 .chip.ck-chip.ck-book-chip .ck-icon { color: var(--ck-fg2); }

@@ -891,6 +891,9 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 /* issue #69: a recipe's type, with its icon as on its tile */
 .chip.ck-chip.ck-type-chip { gap: 6px; color: var(--ck-fg); }
 .chip.ck-chip.ck-type-chip .ck-icon { color: var(--ck-fg2); }
+/* Filter by Tag (#69): how many tags are ticked, and Clear at the right, just above the list */
+.block.ck-tags-picked { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; font-size: 14px; color: var(--ck-fg2); }
+.block.ck-tags-picked .link { font-weight: 600; }
 /* the editor's Type row: the type's icon before its name */
 .ck-type-after { display: inline-flex; align-items: center; gap: 6px; }
 .chip.ck-chip.ck-book-chip .ck-icon { color: var(--ck-fg2); }

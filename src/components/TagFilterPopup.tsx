@@ -15,22 +15,27 @@ type Props = {
 
 /**
  * Issue #69: Recipes' Tags ▾, like GitHub's Filter by Label: a full-screen popup (it stacks like Add Recipes) with a
- * search field, Any tag / All tags, and every tag with a check box and how many recipes have it. Nothing changes until
- * Done; Cancel, or swiping it away, leaves the filter as it was. With nothing ticked, no tag filter.
+ * search field, Any tag / All tags, how many are ticked with Clear, and every tag with a check box and how many recipes
+ * have it (the ticked ones first). Nothing changes until Done; Cancel, or swiping it away, leaves the filter as it was. With nothing ticked, no tag filter.
  */
 export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onClosed }: Props) {
   const [ticked, setTicked] = useState<string[]>(picked);
   const [match, setMatch] = useState(mode);
   const [query, setQuery] = useState('');
+  // the tags ticked when it opened come first (a filter's tags are in sight, not below the fold); the order is set as it
+  // opens, never on a tap, so a row doesn't move under the finger
+  const [first, setFirst] = useState<string[]>(picked);
   // each time it opens, it starts from the filter as it is
   useEffect(() => {
     if (!opened) return;
     setTicked(picked);
     setMatch(mode);
+    setFirst(picked);
   }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const words = searchWords(query);
-  const shown = tags.filter(({ tag }) => words.every((w) => tag.toLowerCase().includes(w)));
+  const found = tags.filter(({ tag }) => words.every((w) => tag.toLowerCase().includes(w)));
+  const shown = [...found.filter(({ tag }) => first.includes(tag)), ...found.filter(({ tag }) => !first.includes(tag))];
   const toggle = (tag: string, on: boolean) => setTicked((t) => (on ? [...t.filter((x) => x !== tag), tag] : t.filter((x) => x !== tag)));
 
   return (
@@ -68,6 +73,15 @@ export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onC
             </Button>
           </Segmented>
         </Block>
+        {/* how many are ticked, and Clear, above the list: quick to reach however long it is */}
+        {ticked.length > 0 && (
+          <Block key="picked" className="ck-tags-picked">
+            <span>{ticked.length === 1 ? '1 tag ticked' : `${ticked.length} tags ticked`}</span>
+            <Link onClick={() => setTicked([])} className="ck-tags-clear-link">
+              Clear
+            </Link>
+          </Block>
+        )}
         <List key="tags" strongIos insetIos dividersIos className="ck-tags-list">
           {shown.map(({ tag, count }) => (
             <ListItem
@@ -84,11 +98,6 @@ export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onC
           <BlockFooter key="none" className="ck-not-found">
             {tags.length ? 'No tags found' : 'No tags yet. Add them in a recipe’s editor.'}
           </BlockFooter>
-        )}
-        {ticked.length > 0 && (
-          <List key="clear" strongIos insetIos className="ck-tags-clear">
-            <ListItem link="#" noChevron title="Clear tags" onClick={() => setTicked([])} className="ck-clear-row" />
-          </List>
         )}
       </Page>
     </Popup>

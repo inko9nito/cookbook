@@ -584,7 +584,13 @@ async function swipeLeft(ctx, page, locator) {
   await step('02e-filters-cleared', async () => {
     await showAllTypes();
     await page.locator(`${CUR} .ck-filter-button`).nth(1).tap(); await page.waitForTimeout(700);
-    await page.locator(`${TAGS_POP} .ck-clear-row`).tap();
+    // the ticked tags come first, and Clear sits above the list with how many are ticked
+    const firstRows = await page.locator(`${TAGS_POP} .ck-tags-list li .item-title`).allTextContents();
+    if (firstRows.slice(0, 2).join() !== 'Dinner,Quick') throw new Error(`the ticked tags aren't first: ${firstRows.join(', ')}`);
+    const picked = await page.locator(`${TAGS_POP} .ck-tags-picked`).evaluate((b) => [...b.children].map((c) => c.textContent.trim()).join('|'));
+    if (picked !== '2 tags ticked|Clear') throw new Error(`above the list: "${picked}"`);
+    await page.locator(`${TAGS_POP} .ck-tags-clear-link`).tap();
+    if (await page.locator(`${TAGS_POP} .ck-tags-picked`).count()) throw new Error('the ticked line stays after Clear');
     await tagsDone();
     if ((await filterButtons()).join('|') !== 'Type|Tags' || (await shownCards()) !== 6) throw new Error(`cleared, the buttons read ${(await filterButtons()).join(', ')} with ${await shownCards()} recipes`);
   });

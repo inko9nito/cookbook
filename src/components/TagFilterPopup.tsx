@@ -73,15 +73,14 @@ export default function TagFilterPopup({ opened, tags, picked, mode, onDone, onC
             </Button>
           </Segmented>
         </Block>
-        {/* how many are ticked, and Clear, above the list: quick to reach however long it is */}
-        {ticked.length > 0 && (
-          <Block key="picked" className="ck-tags-picked">
-            <span>{ticked.length === 1 ? '1 tag selected' : `${ticked.length} tags selected`}</span>
-            <Link onClick={() => setTicked([])} className="ck-tags-clear-link">
-              Clear
-            </Link>
-          </Block>
-        )}
+        {/* how many are selected, and Clear, above the list: quick to reach however long it is. Always there (Clear only
+            hidden with none), so selecting the first tag doesn't push the list down */}
+        <Block key="picked" className="ck-tags-picked">
+          <span>{!ticked.length ? 'No tags selected' : ticked.length === 1 ? '1 tag selected' : `${ticked.length} tags selected`}</span>
+          <Link onClick={() => setTicked([])} className={`ck-tags-clear-link${ticked.length ? '' : ' ck-hidden'}`} aria-hidden={!ticked.length}>
+            Clear
+          </Link>
+        </Block>
         <List key="tags" strongIos insetIos dividersIos className="ck-tags-list">
           {shown.map(({ tag, count }) => (
             <ListItem

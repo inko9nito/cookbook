@@ -589,8 +589,13 @@ async function swipeLeft(ctx, page, locator) {
     if (firstRows.slice(0, 2).join() !== 'Dinner,Quick') throw new Error(`the ticked tags aren't first: ${firstRows.join(', ')}`);
     const picked = await page.locator(`${TAGS_POP} .ck-tags-picked`).evaluate((b) => [...b.children].map((c) => c.textContent.trim()).join('|'));
     if (picked !== '2 tags selected|Clear') throw new Error(`above the list: "${picked}"`);
-    await page.locator(`${TAGS_POP} .ck-tags-clear-link`).tap();
-    if (await page.locator(`${TAGS_POP} .ck-tags-picked`).count()) throw new Error('the ticked line stays after Clear');
+    const listTop = () => page.locator(`${TAGS_POP} .ck-tags-list`).evaluate((l) => Math.round(l.getBoundingClientRect().top));
+    const before = await listTop();
+    await page.locator(`${TAGS_POP} .ck-tags-clear-link`).tap(); await page.waitForTimeout(200);
+    const after = await page.locator(`${TAGS_POP} .ck-tags-picked`).evaluate((b) => [b.children[0].textContent.trim(), getComputedStyle(b.children[1]).visibility].join('|'));
+    if (after !== 'No tags selected|hidden') throw new Error(`after Clear, above the list: "${after}"`);
+    // the line stays, so the list doesn't move as tags are selected or cleared
+    if ((await listTop()) !== before) throw new Error('clearing moved the list');
     await tagsDone();
     if ((await filterButtons()).join('|') !== 'Type|Tags' || (await shownCards()) !== 6) throw new Error(`cleared, the buttons read ${(await filterButtons()).join(', ')} with ${await shownCards()} recipes`);
   });

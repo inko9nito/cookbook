@@ -513,7 +513,8 @@ async function swipeLeft(ctx, page, locator) {
   await step('02b-recipes-tags-popup', async () => {
     await pickTags(['Dinner', 'Quick']);
     const rows = await page.locator(`${TAGS_POP} .ck-tags-list li`).evaluateAll((ls) => ls.map((l) => `${l.querySelector('.item-title').textContent.trim()} ${l.querySelector('.item-after').textContent.trim()}`));
-    if (rows.join('|') !== 'Dinner 4|Holiday 1|Quick 1') throw new Error(`the tags read ${rows.join(', ')}`);
+    // counted among the type shown: with Meat and poultry picked, Holiday (only on a side) isn't offered
+    if (rows.join('|') !== 'Dinner 4|Quick 1') throw new Error(`the tags read ${rows.join(', ')}`);
     if ((await page.locator(`${TAGS_POP} .ck-tags-match .button.button-active`).textContent()).trim() !== 'Any tag') throw new Error('several tags don’t start as Any tag');
     await page.screenshot({ path: path.join(OUT, '02b-tags-popup-open.png') });
     await tagsDone();

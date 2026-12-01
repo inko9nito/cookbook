@@ -46,7 +46,6 @@ export default function RecipesPage({ f7router }: Props) {
   const types = settings.recipeTypes;
   const tagCounts = new Map<string, number>();
   for (const r of recipes) for (const t of r.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
-  const allTags = [...tagCounts.keys()].sort().map((tag) => ({ tag, count: tagCounts.get(tag) ?? 0 }));
   const tags = settings.filterTags.filter((t) => tagCounts.has(t));
   const matchAny = settings.filterMode === 'any';
   const filterType = settings.filterType === NO_TYPE || types.some((t) => t.id === settings.filterType) ? settings.filterType : null;
@@ -61,6 +60,11 @@ export default function RecipesPage({ f7router }: Props) {
   const setType = (filterType: string | null) => changeSettings({ filterType });
 
   const shown = sortRecipes(recipes.filter((r) => ofType(r) && hasTags(r)), sort);
+  // Filter by Tag counts the recipes of the type shown (with Soup picked, Dessert isn't "9"), and leaves out tags none of
+  // them has, except ones already ticked
+  const typeCounts = new Map<string, number>();
+  for (const r of recipes) if (ofType(r)) for (const t of r.tags) typeCounts.set(t, (typeCounts.get(t) ?? 0) + 1);
+  const tagChoices = [...new Set([...typeCounts.keys(), ...tags])].sort().map((tag) => ({ tag, count: typeCounts.get(tag) ?? 0 }));
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
@@ -234,7 +238,7 @@ export default function RecipesPage({ f7router }: Props) {
       <TagFilterPopup
         key="tags-popup"
         opened={tagsOpen}
-        tags={allTags}
+        tags={tagChoices}
         picked={tags}
         mode={settings.filterMode}
         onDone={(picked, mode) => setFilter(picked, mode)}

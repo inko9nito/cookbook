@@ -663,6 +663,16 @@ html.ios .searchbar {
 .ck-chips.ck-chips-scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .ck-chips.ck-chips-scroll::-webkit-scrollbar { display: none; }
 .ck-chips.ck-chips-scroll .chip { flex: none; }
+/* Recipes' count at the right of the filter row (the user's direction, to start the recipes higher): it gives way
+   first, ending in "…" if the buttons need the room */
+.ck-chips .ck-row-count {
+  margin-left: auto; padding-left: 4px; flex: 0 1 auto; min-width: 0; align-self: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ck-chips .ck-row-count .skeleton-text { white-space: nowrap; }
+/* with the count in the bar, the recipes start right under it */
+.page.ck-recipes-page .block.ck-card-grid:first-child,
+.page.ck-recipes-page .page-content > .block.ck-card-grid { margin-top: 12px; }
 
 /* ── Docked bars under the title (Framework7's subnavbar), for what has to stay while the page scrolls: the Recipes
    search bar and chips (issue #63), a cookbook's search bar, the Planner's week strip. Not iOS 26: Framework7 v9 floats

@@ -448,23 +448,21 @@ async function swipeLeft(ctx, page, locator) {
     for (let i = 0; i < 2; i++) { await page.mouse.wheel(0, -40); await page.waitForTimeout(120); }
     await page.waitForTimeout(600);
     if (await hidden()) throw new Error('the title row did not come back on scrolling up');
-    // the first content (the count line) starts below the bar, not under it
+    // the count sits at the right of the filter buttons' row (the user's direction, so the recipes start higher), and the
+    // first tiles start close under the bar, not under it
     await page.evaluate(() => document.querySelector('.view.tab-active .page-current .page-content').scrollTo(0, 0));
     await page.waitForTimeout(300);
-    const gap = await page.evaluate(() => {
+    const countAt = await page.evaluate(() => {
       const p = document.querySelector('.view.tab-active .page-current');
-      return Math.round(p.querySelector('.ck-count').getBoundingClientRect().top - p.querySelector('.subnavbar').getBoundingClientRect().bottom);
-    });
-    if (gap < 2) throw new Error(`the count line starts ${gap}px below the bar`);
-    // and close under it and over the tiles (the user found the space around it too airy): a little air, never a band
-    const around = await page.evaluate(() => {
-      const p = document.querySelector('.view.tab-active .page-current');
-      const text = p.querySelector('.ck-count > *').getBoundingClientRect();
-      const chips = p.querySelector('.subnavbar .ck-chips').getBoundingClientRect();
+      const row = p.querySelector('.subnavbar .ck-chips').getBoundingClientRect();
+      const count = p.querySelector('.subnavbar .ck-chips .ck-row-count').getBoundingClientRect();
       const tile = p.querySelector('.ck-card-grid .ck-card-photo').getBoundingClientRect();
-      return { above: Math.round(text.top - chips.bottom), below: Math.round(tile.top - text.bottom) };
+      const bar = p.querySelector('.subnavbar').getBoundingClientRect();
+      return { inRow: count.top >= row.top - 1 && count.bottom <= row.bottom + 1, right: Math.round(row.right - count.right), gap: Math.round(tile.top - bar.bottom) };
     });
-    if (around.above > 20 || around.below > 16) throw new Error(`${around.above}px over the count line and ${around.below}px under it`);
+    if (!countAt.inRow) throw new Error('the count isn’t in the filter row');
+    if (countAt.right > 20) throw new Error(`the count ends ${countAt.right}px from the row's right`);
+    if (countAt.gap < 2 || countAt.gap > 16) throw new Error(`the first tiles start ${countAt.gap}px under the bar`);
   });
   // issue #99: at the top, the search bar sits flat on the page (no line or shadow); they show once the recipes scroll
   await step('01d-recipes-bar-edge-on-scroll', async () => {
@@ -559,7 +557,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.waitForTimeout(1200);
     if ((await filterButtons()).join('|') !== 'Meat and poultry*|2 tags*') throw new Error(`after reopening, the buttons read ${(await filterButtons()).join(', ')}`);
     const note = (await page.locator(`${CUR} .ck-count`).textContent()).trim();
-    if (note !== '1 of 6 recipes · Meat and poultry · Dinner, Quick (all) · Newest first') throw new Error(`the count reads "${note}"`);
+    if (note !== '1 of 6 recipes') throw new Error(`the count reads "${note}"`);
   });
   // issue #175: a new recipe the filter hides says so only by the count, but its "Added" toast opens it
   await step('02d-new-recipe-hidden-by-filter', async () => {
@@ -568,7 +566,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${CUR} input[placeholder="Name of recipe"]`).fill('Hidden by the filter');
     await page.locator(`${CUR} .navbar a`, { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
     const note = (await page.locator(`${CUR} .ck-count`).textContent()).trim();
-    if (note !== '1 of 7 recipes · Meat and poultry · Dinner, Quick (all) · Newest first') throw new Error(`after adding one, the count reads "${note}"`);
+    if (note !== '1 of 7 recipes') throw new Error(`after adding one, the count reads "${note}"`);
     if (await page.locator(`${CUR} .ck-card`, { hasText: 'Hidden by the filter' }).count()) throw new Error('the filter shows an untyped recipe');
     await expectToast('Added “Hidden by the filter”');
     if (!(await page.locator('.toast.modal-in .ck-toast-chevron').count())) throw new Error('the toast has no chevron to say it opens the recipe');
@@ -624,7 +622,7 @@ async function swipeLeft(ctx, page, locator) {
     if (!(await chip.locator('svg').count())) throw new Error('the Type chip has no icon');
     await chip.scrollIntoViewIfNeeded(); await chip.tap(); await page.waitForTimeout(1200);
     const note = (await page.locator(`#view-recipes .page-current .ck-count`).textContent()).trim();
-    if (note !== '1 of 6 recipes · Dessert · Newest first') throw new Error(`the type chip opened Recipes with "${note}"`);
+    if (note !== '1 of 6 recipes' || (await filterButtons())[0] !== 'Dessert*') throw new Error(`the type chip opened Recipes with "${note}", ${(await filterButtons()).join(', ')}`);
     await showAllTypes();
   });
   await step('03-sort-sheet', async () => {
@@ -3921,7 +3919,9 @@ async function swipeLeft(ctx, page, locator) {
     await page.goto(`${BASE}?loading`); await page.waitForTimeout(1200);
     await noLoadingTells('Recipes');
     if ((await page.locator('#view-recipes .page-current .ck-skeleton-card').count()) < 4) throw new Error('no placeholder recipe tiles');
-    if ((await page.locator('#view-recipes .page-current .ck-skeleton-chip').count()) < 3) throw new Error('no placeholder chips');
+    // issue #69: two placeholder buttons (Type, Tags), not a row of chips, and the count's placeholder beside them
+    if ((await page.locator('#view-recipes .page-current .ck-skeleton-chip').count()) !== 2) throw new Error('not two placeholder filter buttons');
+    if (!(await page.locator('#view-recipes .page-current .subnavbar .ck-row-count .skeleton-text').count())) throw new Error('no placeholder count in the filter row');
     const photo = await page.locator('#view-recipes .page-current .ck-skeleton-card .ck-card-photo').first().boundingBox();
     if (!photo || Math.abs(photo.width - photo.height) > 2) throw new Error(`a placeholder tile's photo isn't square (${JSON.stringify(photo)})`);
   });

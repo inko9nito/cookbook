@@ -14,7 +14,7 @@ import { inlineIcon, navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
 import { useAtTop } from '../components/ui/atTop';
 import RecipeCard from '../components/ui/RecipeCard';
-import { ChipsSkeleton, CountSkeleton, RecipeGridSkeleton } from '../components/ui/Skeletons';
+import { CountSkeleton, FilterButtonsSkeleton, RecipeGridSkeleton } from '../components/ui/Skeletons';
 import { searchByTitle, searchWords } from '../lib/search';
 import { MAX_READ_IMAGES } from '../lib/read-recipe';
 import CookingFab from '../components/CookingFab';
@@ -54,11 +54,8 @@ export default function RecipesPage({ f7router }: Props) {
   const typeName = filterType === NO_TYPE ? 'No type' : types.find((t) => t.id === filterType)?.name;
   const ofType = (r: (typeof recipes)[number]) => !filterType || (filterType === NO_TYPE ? !typeOf(r, types) : typeOf(r, types)?.id === filterType);
   const hasTags = (r: (typeof recipes)[number]) => !tags.length || (matchAny ? tags.some((t) => r.tags.includes(t)) : tags.every((t) => r.tags.includes(t)));
-  // the button: one tag by name, several by how many ("Dinner and Quick" read as one tag); the count line lists them
-  // with commas and says how they match: "Dinner, Quick (all)", "4 tags (any)"
+  // the Tags button: one tag by name, several by how many ("Dinner and Quick" read as one tag)
   const tagsName = tags.length === 1 ? label(tags[0]) : tags.length ? `${tags.length} tags` : '';
-  const tagsListed = tags.length > 3 ? `${tags.length} tags` : tags.map(label).join(', ');
-  const filterName = [typeName, tags.length > 1 ? `${tagsListed} (${matchAny ? 'any' : 'all'})` : tagsListed].filter(Boolean).join(' · ');
   const setType = (filterType: string | null) => changeSettings({ filterType });
   const pickedType = types.find((t) => t.id === filterType);
   const TypeIcon = filterType === NO_TYPE ? NoTypeIcon : pickedType ? typeIcon(pickedType) : null;
@@ -79,6 +76,8 @@ export default function RecipesPage({ f7router }: Props) {
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
+  const plural = (n: number) => `${n} ${n === 1 ? 'recipe' : 'recipes'}`;
+  const countText = words.length || filterType || tags.length ? `${found.length} of ${plural(recipes.length)}` : `${plural(recipes.length)} · ${SORT_LABELS[sort]}`;
   // no recipes at all (issue #118): only the title and + stay; search, chips, the count and sort go until there's one
   const empty = !loading && !loadError && !recipes.length;
 
@@ -122,12 +121,17 @@ export default function RecipesPage({ f7router }: Props) {
               onSearchbarSearch={(_sb, q) => setQuery(String(q ?? ''))}
               onSearchbarClear={() => setQuery('')}
             />
-            {/* issue #35: until the recipes arrive, grey placeholders stand in for the chips (no lone "All" chip); if they
-                can't be loaded, there are no chips */}
+            {/* issue #35: until the recipes arrive, grey placeholders stand in for the filter buttons and the count; if they
+                can't be loaded, there are none */}
             {!loadError && (
               <div className="ck-chips ck-chips-scroll">
                 {loading ? (
-                  <ChipsSkeleton />
+                  <>
+                    <FilterButtonsSkeleton />
+                    <span className="ck-count ck-row-count">
+                      <CountSkeleton text="280 recipes" />
+                    </span>
+                  </>
                 ) : (
                   <>
                     {/* issue #69: GitHub's filter buttons: each opens its choices, and says what's picked (filled when on) */}
@@ -141,6 +145,10 @@ export default function RecipesPage({ f7router }: Props) {
                       <span className="chip-label">{tagsName || 'Tags'}</span>
                       <ChevronDown {...inlineIcon} aria-hidden="true" />
                     </Link>
+                    {/* the count at the row's right, so the recipes start higher (the user's direction): "280 recipes ·
+                        Newest first", or with a search or a filter how many of all of them show ("12 of 280 recipes";
+                        the buttons say what the filter is) */}
+                    <span className="ck-count ck-row-count ck-note">{countText}</span>
                   </>
                 )}
               </div>
@@ -161,20 +169,6 @@ export default function RecipesPage({ f7router }: Props) {
           text={admin ? 'Add one from a link or a photo.' : 'Add your first one.'}
           action={{ label: 'New recipe', onClick: startNew }}
         />
-      )}
-      {!loadError && !empty && (
-        <Block key="count" className="ck-count">
-          {loading ? (
-            <CountSkeleton />
-          ) : (
-            <span className="ck-note">
-              {/* "6 recipes", or with a search or a filter how many of all of them show ("15 of 82 recipes"), the
-                  filter named (issue #175) */}
-              {words.length || filterName ? `${found.length} of ${recipes.length}` : recipes.length} {recipes.length === 1 ? 'recipe' : 'recipes'}
-              {filterName && ` · ${filterName}`} · {SORT_LABELS[sort]}
-            </span>
-          )}
-        </Block>
       )}
       {loading && <RecipeGridSkeleton key="loading" />}
       {loadError && (

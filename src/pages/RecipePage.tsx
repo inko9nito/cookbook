@@ -25,6 +25,7 @@ import UnitSheet from '../components/UnitSheet';
 import { formatMinutes } from '../components/ui/RecipeCard';
 import { navIcon, inlineIcon } from '../components/ui/icons';
 import { hideTabbar } from '../components/ui/tabbar';
+import { typeIcon } from '../components/ui/typeIcons';
 import { useCook } from '../data/cook';
 import { say, tell } from '../components/ui/toast';
 
@@ -343,6 +344,10 @@ export default function RecipePage({ f7route, f7router }: Props) {
             </div>
             <div className="ck-chips ck-belongs">
               <Link noLinkClass className="chip ck-chip ck-type-chip" onClick={() => showRecipes({ filterTags: [], filterType: recipeType.id })}>
+                {(() => {
+                  const Icon = typeIcon(recipeType);
+                  return <Icon {...inlineIcon} aria-hidden="true" />;
+                })()}
                 <span className="chip-label">{recipeType.name}</span>
               </Link>
             </div>

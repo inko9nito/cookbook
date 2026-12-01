@@ -9,6 +9,7 @@ import { useAccount, useStore } from '../data/store';
 import { NO_TYPE, SORT_LABELS, SortKey, sortRecipes, typeOf } from '../lib/recipe';
 import TagFilterPopup from '../components/TagFilterPopup';
 import TypeSheet from '../components/TypeSheet';
+import { NoTypeIcon, typeIcon } from '../components/ui/typeIcons';
 import { inlineIcon, navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
 import { useAtTop } from '../components/ui/atTop';
@@ -59,6 +60,8 @@ export default function RecipesPage({ f7router }: Props) {
   const tagsListed = tags.length > 3 ? `${tags.length} tags` : tags.map(label).join(', ');
   const filterName = [typeName, tags.length > 1 ? `${tagsListed} (${matchAny ? 'any' : 'all'})` : tagsListed].filter(Boolean).join(' · ');
   const setType = (filterType: string | null) => changeSettings({ filterType });
+  const pickedType = types.find((t) => t.id === filterType);
+  const TypeIcon = filterType === NO_TYPE ? NoTypeIcon : pickedType ? typeIcon(pickedType) : null;
 
   const shown = sortRecipes(recipes.filter((r) => ofType(r) && hasTags(r)), sort);
   // Filter by Tag counts the recipes of the type shown (with Soup picked, Dessert isn't "9"), and leaves out tags none of
@@ -129,6 +132,8 @@ export default function RecipesPage({ f7router }: Props) {
                   <>
                     {/* issue #69: GitHub's filter buttons: each opens its choices, and says what's picked (filled when on) */}
                     <Link noLinkClass className={`chip ck-chip ck-filter-button ${filterType ? 'ck-chip-on' : ''}`} onClick={() => setTypeOpen(true)} aria-label={`Type: ${typeName ?? 'all types'}`}>
+                      {/* the picked type's icon, as on its tile */}
+                      {TypeIcon && <TypeIcon {...inlineIcon} aria-hidden="true" />}
                       <span className="chip-label">{typeName ?? 'Type'}</span>
                       <ChevronDown {...inlineIcon} aria-hidden="true" />
                     </Link>

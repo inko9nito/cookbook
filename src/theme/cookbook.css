@@ -653,6 +653,7 @@ html.ios .searchbar {
 /* issue #69: Recipes' filter buttons (Type ▾, Tags ▾, like GitHub's issue filters): a chip with a chevron after its words,
    filled dark when a filter is on; the chevron muted until then */
 .chip.ck-chip.ck-filter-button { gap: 4px; padding-right: 10px; color: var(--ck-fg); }
+.chip.ck-chip.ck-filter-button.ck-chip-on > .ck-icon:first-child { margin-right: 2px; } /* the picked type's icon */
 .chip.ck-chip.ck-filter-button.ck-chip-on { color: var(--ck-surface); }
 .chip.ck-chip.ck-filter-button .ck-icon { color: var(--ck-fg2); }
 .chip.ck-chip.ck-filter-button.ck-chip-on .ck-icon { color: inherit; }
@@ -887,6 +888,9 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 /* where a recipe belongs (issue #41): label chips as on Recipes; a cookbook chip is the cookbook's soft colour with a book */
 .ck-chips.ck-belongs .chip { height: 34px; }
 .chip.ck-chip.ck-book-chip { border: 0; color: var(--ck-fg); gap: 6px; }
+/* issue #69: a recipe's type, with its icon as on its tile */
+.chip.ck-chip.ck-type-chip { gap: 6px; color: var(--ck-fg); }
+.chip.ck-chip.ck-type-chip .ck-icon { color: var(--ck-fg2); }
 .chip.ck-chip.ck-book-chip .ck-icon { color: var(--ck-fg2); }
 .ck-source { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ck-fg2); overflow-wrap: anywhere; }
 .link.ck-source-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--ck-accent-ink); }

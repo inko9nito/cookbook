@@ -533,6 +533,8 @@ async function swipeLeft(ctx, page, locator) {
     if (await page.locator(TYPE_SHEET).count()) throw new Error('the sheet stays open after picking');
     if ((await shownCards()) !== 4) throw new Error(`Meat and poultry shows ${await shownCards()} recipes, expected 4`);
     if ((await filterButtons()).join('|') !== 'Meat and poultry*|Tags') throw new Error(`the buttons read ${(await filterButtons()).join(', ')}`);
+    // the picked type's icon leads the button, as on its tile (and the chevron ends it)
+    if ((await page.locator(`${CUR} .ck-filter-button`).first().locator('svg').count()) !== 2) throw new Error('the Type button shows no icon for the picked type');
   });
   await step('02b-recipes-tags-popup', async () => {
     await pickTags(['Dinner', 'Quick']);
@@ -607,6 +609,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${CUR} .navbar a`, { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
     const chip = page.locator(`${CUR} .ck-type-chip`);
     if ((await chip.textContent()).trim() !== 'Dessert') throw new Error(`the Type chip reads "${await chip.textContent()}"`);
+    if (!(await chip.locator('svg').count())) throw new Error('the Type chip has no icon');
     await chip.scrollIntoViewIfNeeded(); await chip.tap(); await page.waitForTimeout(1200);
     const note = (await page.locator(`#view-recipes .page-current .ck-count`).textContent()).trim();
     if (note !== '1 of 6 recipes · Dessert · Newest first') throw new Error(`the type chip opened Recipes with "${note}"`);

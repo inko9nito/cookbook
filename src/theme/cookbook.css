@@ -891,6 +891,8 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 /* issue #69: a recipe's type, with its icon as on its tile */
 .chip.ck-chip.ck-type-chip { gap: 6px; color: var(--ck-fg); }
 .chip.ck-chip.ck-type-chip .ck-icon { color: var(--ck-fg2); }
+/* the editor's Type row: the type's icon before its name */
+.ck-type-after { display: inline-flex; align-items: center; gap: 6px; }
 .chip.ck-chip.ck-book-chip .ck-icon { color: var(--ck-fg2); }
 .ck-source { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ck-fg2); overflow-wrap: anywhere; }
 .link.ck-source-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--ck-accent-ink); }
@@ -1117,6 +1119,8 @@ html.ios .toolbar.ck-cta .toolbar-inner {
 }
 .list.ck-fields .item-inner { padding-right: 16px; }
 .sheet-modal .list.ck-fields .item-inner { padding-right: var(--ck-sheet-inset); }
+/* a row that opens something (the editor's Type row) keeps room for its chevron after the value */
+.list.ck-fields .item-link .item-inner { padding-right: calc(16px + var(--f7-list-chevron-icon-area)); }
 /* a white card of rows on the white sheet shows no edge, so its rows' text starts on the sheet's 24px line (What I have) */
 .sheet-modal .list.ck-pick-list { --f7-list-item-padding-horizontal: 0px; }
 /* the clear (×) button sits inside the field's rounded end, not on its edge */

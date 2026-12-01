@@ -601,6 +601,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.screenshot({ path: path.join(OUT, '02f-editor-type-sheet.png') });
     await pickType('Dessert');
     if (!(await row.textContent()).includes('Dessert')) throw new Error(`picked Dessert, the row reads "${await row.textContent()}"`);
+    if (!(await row.locator('.ck-type-after svg').count())) throw new Error('the Type row shows no icon for the type');
     const tagChips = await page.locator(`${CUR} .ck-stack .ck-chips .chip`).allTextContents();
     if (tagChips.some((t) => /^(Soup|Side|Dessert|Snack)$/.test(t.trim()))) throw new Error(`course words are still tags: ${tagChips.join(', ')}`);
     if (picked.join() !== 'Sides') throw new Error(`the sheet rings ${picked.join(', ') || 'nothing'}, not Sides`);

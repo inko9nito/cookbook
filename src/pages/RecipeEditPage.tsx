@@ -11,6 +11,7 @@ import { parseLine, isHeaderLine, headerText, pastedLines, isStepLabel, stepText
 import IngredientSheet from '../components/IngredientSheet';
 import RecipeLinkPopup from '../components/RecipeLinkPopup';
 import { inlineIcon } from '../components/ui/icons';
+import { typeIcon } from '../components/ui/typeIcons';
 import { photoStyle, photoFromFile, recrop, imageForReading, photoCroppedTo } from '../components/ui/photo';
 import { READ_IMAGE_EDGE, dishCrop, withReading } from '../lib/read-recipe';
 import { ApiError, backend } from '../data/api';
@@ -730,7 +731,17 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
       <BlockTitle key="info-title" medium>Recipe info</BlockTitle>
       {/* issue #69: one type (Soup, Dessert…) from the user's list, picked from tiles in a sheet */}
       <List key="type" className="ck-fields ck-type-field">
-        <ListItem link="#" title="Type" after={recipeType?.name ?? 'None'} onClick={() => setTypeOpen(true)} />
+        <ListItem link="#" title="Type" onClick={() => setTypeOpen(true)}>
+          {/* its icon before its name, as on its tile */}
+          <span slot="after" className="ck-type-after">
+            {recipeType &&
+              (() => {
+                const Icon = typeIcon(recipeType);
+                return <Icon {...inlineIcon} aria-hidden="true" />;
+              })()}
+            {recipeType?.name ?? 'None'}
+          </span>
+        </ListItem>
       </List>
       <TypeSheet
         key="type-sheet"

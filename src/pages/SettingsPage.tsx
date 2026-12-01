@@ -83,6 +83,8 @@ export default function SettingsPage() {
         {admin && <ListItem link="/settings/prepear/" title="Import" />}
         {/* issue #69: the recipe types (Soup, Dessert…), the user's own list */}
         <ListItem link="/settings/types/" title="Recipe Types" />
+        {/* issue #69: every smart cookbook and its rules */}
+        <ListItem link="/settings/smart/" title="Smart Cookbooks" />
         <ListItem link="/settings/style-guide/" title="Appearance" />
       </List>
       {/* issue #169: a push when a cook mode timer is up, and the count of recipes cooking on the app icon. Only where

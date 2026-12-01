@@ -238,7 +238,9 @@ const demoLinkReading: ReadRecipe = {
 
 const DEMO_SETTINGS = 'cookbook.demoSettings';
 // the demo shops at two made-up stores (issue #64), so the grocery list's store choices show without setting them up
-const DEMO_DEFAULTS = { groceryStores: demoStores, groceryStore: demoStores[0].slug };
+// issue #69: the demo's types with recipes have had their smart cookbooks made (one is in the seed, the others were
+// deleted), so a type getting its first recipe makes one
+const DEMO_DEFAULTS = { groceryStores: demoStores, groceryStore: demoStores[0].slug, typeCookbooks: ['meat', 'sides', 'sauces'] };
 const readDemoSettings = (): Settings => {
   try {
     return Settings.parse({ ...DEMO_DEFAULTS, ...JSON.parse(localStorage.getItem(DEMO_SETTINGS) ?? '{}') });

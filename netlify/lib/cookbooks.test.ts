@@ -105,6 +105,17 @@ describe('cookbooks in the database', () => {
     expect((await saveCookbook(db, A, book({ id: 'p1', name: 'Renamed', sections: [] }))).prepearId).toBe('prep-1');
   });
 
+  // issue #69: a smart cookbook keeps its rules and never recipes or sections, whatever the phone sends
+  test('a smart cookbook keeps its rules, no recipes or sections', async () => {
+    const smart = { match: 'any' as const, rules: [{ id: 'x1', field: 'type' as const, test: 'is' as const, value: 'soup' }], type: 'soup' };
+    const saved = await saveCookbook(db, A, book({ id: 'sm1', name: 'Soup', smart }));
+    expect(saved).toMatchObject({ id: 'sm1', smart, recipeIds: [], sections: [] });
+    expect((await listCookbooks(db, A)).find((c) => c.id === 'sm1')?.smart).toEqual(smart);
+    // made ordinary again: no rules
+    expect((await saveCookbook(db, A, book({ id: 'sm1', name: 'Soup', sections: [] }))).smart).toBeUndefined();
+    await deleteCookbook(db, A, 'sm1');
+  });
+
   test('deleting a cookbook deletes its sections and entries, not the recipes', async () => {
     expect(await deleteCookbook(db, A, 'b1')).toBe(true);
     expect(await getCookbook(db, A, 'b1')).toBeNull();

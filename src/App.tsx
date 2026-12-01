@@ -3,7 +3,7 @@ import { ChefHat, BookOpen, CalendarDays, ShoppingCart, Settings } from 'lucide-
 import routes from './routes';
 import { tabIcon } from './components/ui/icons';
 import { AuthProvider } from './data/auth';
-import { SessionGuard, StoreProvider } from './data/store';
+import { SessionGuard, StoreProvider, TypeCookbooks } from './data/store';
 import { CookProvider } from './data/cook';
 import CookMode from './components/CookMode';
 import SignInScreen from './components/SignInScreen';
@@ -93,6 +93,8 @@ export default function CookbookApp() {
         </Views>
         <SignInScreen />
         <SessionGuard />
+        {/* issue #69: a smart cookbook for each type as soon as it has a recipe */}
+        <TypeCookbooks />
         <LaunchLoaderDone />
         <CrashForCheck />
         {/* issue #85: cook mode lives with the app, so it stays (tucked away) while you look at other recipes */}

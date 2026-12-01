@@ -1,5 +1,5 @@
 import { Badge, Link } from 'framework7-react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Sparkles } from 'lucide-react';
 import type { BookColor } from '../../lib/cookbook';
 import { photoStyle } from './photo';
 
@@ -68,12 +68,20 @@ export function CookbookThumb({ color, photo }: { color: BookColor; photo?: stri
  * A cookbook as a card on the Cookbooks tab: its soft colour, the plates, then the name and how many recipes (and
  * sections), on the left.
  */
-export default function CookbookTile({ href, name, meta, color, photos }: { href: string; name: string; meta: string; color: BookColor; photos: string[] }) {
+export default function CookbookTile({ href, name, meta, color, photos, smart }: { href: string; name: string; meta: string; color: BookColor; photos: string[]; smart?: boolean }) {
   return (
     <Link href={href} noLinkClass className={`ck-card ck-book-tile ck-tint-${color}`}>
       <CookbookPlates photos={photos} />
       <span className="ck-book-name">{name}</span>
-      <span className="ck-book-meta">{meta}</span>
+      <span className="ck-book-meta">
+        <SmartMark smart={smart} />
+        {meta}
+      </span>
     </Link>
   );
+}
+
+/** Issue #69: a smart cookbook's sparkle, before "Smart" and its counts (on its card and its list row). */
+export function SmartMark({ smart }: { smart?: boolean }) {
+  return smart ? <Sparkles size={13} strokeWidth={2} className="ck-smart-mark" aria-hidden="true" /> : null;
 }

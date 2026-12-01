@@ -5,14 +5,18 @@
 // one transaction. Recipe ids that name no recipe (deleted meanwhile) are left out rather than refused.
 
 import type { getDatabase } from '@netlify/database';
-import { Cookbook } from '../../src/lib/cookbook';
+import { asKept, Cookbook } from '../../src/lib/cookbook';
+import { Smart } from '../../src/lib/smart';
 import { NotYours } from './recipes';
 
 // the pool is used for one transaction; only the part of it used here (the server and serverless pools differ in type)
 type Client = { query: (text: string, values?: unknown[]) => Promise<unknown>; release: () => void };
 type Db = Pick<ReturnType<typeof getDatabase>, 'sql'> & { pool: { connect: () => Promise<Client> } };
 
-type BookRow = { id: string; name: string; cover_recipe_id: string | null; cover_recipe_ids: string[] | null; color: string | null; prepear_id: string | null; created_at: Date | string; updated_at: Date | string };
+type BookRow = {
+  id: string; name: string; cover_recipe_id: string | null; cover_recipe_ids: string[] | null; color: string | null; prepear_id: string | null;
+  smart: unknown; created_at: Date | string; updated_at: Date | string;
+};
 type SectionRow = { id: string; cookbook_id: string; name: string; cover_recipe_id: string | null };
 type EntryRow = { cookbook_id: string; section_id: string | null; recipe_id: string };
 
@@ -38,6 +42,8 @@ function assemble(books: BookRow[], sections: SectionRow[], entries: EntryRow[])
       .map((s) => ({ id: s.id, name: s.name, coverRecipeId: s.cover_recipe_id, recipeIds: places.get(placeKey(b.id, s.id)) ?? [] })),
     ...(b.color ? { color: b.color as Cookbook['color'] } : {}),
     ...(b.prepear_id ? { prepearId: b.prepear_id } : {}),
+    // issue #69: a smart cookbook's rules (jsonb comes back parsed; a string from an older driver is read too)
+    ...(b.smart ? { smart: Smart.parse(typeof b.smart === 'string' ? JSON.parse(b.smart) : b.smart) } : {}),
     createdAt: iso(b.created_at),
     updatedAt: iso(b.updated_at),
   }));
@@ -71,7 +77,8 @@ export class DuplicatePrepearCookbook extends Error {}
 
 /** Insert or replace a cookbook with its sections and recipes. */
 export async function saveCookbook(db: Db, owner: string, input: Cookbook): Promise<Cookbook> {
-  const c = Cookbook.parse(input);
+  // a smart cookbook (issue #69) keeps its rules, never recipes or sections
+  const c = asKept(Cookbook.parse(input));
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
@@ -88,15 +95,15 @@ export async function saveCookbook(db: Db, owner: string, input: Cookbook): Prom
     while (covers.length && !covers[covers.length - 1]) covers.pop();
     // another owner's cookbook with this id is left alone (and nothing below runs)
     const kept = (await client.query(
-      `INSERT INTO cookbooks (id, name, cover_recipe_id, cover_recipe_ids, color, prepear_id, created_at, updated_at, owner_id)
-       VALUES ($1, $2, $7, $3::text[], $6, $4, $5, now(), $8)
+      `INSERT INTO cookbooks (id, name, cover_recipe_id, cover_recipe_ids, color, prepear_id, created_at, updated_at, owner_id, smart)
+       VALUES ($1, $2, $7, $3::text[], $6, $4, $5, now(), $8, $9::jsonb)
        ON CONFLICT (id) DO UPDATE SET
          name = EXCLUDED.name, cover_recipe_id = EXCLUDED.cover_recipe_id, cover_recipe_ids = EXCLUDED.cover_recipe_ids,
-         color = EXCLUDED.color,
+         color = EXCLUDED.color, smart = EXCLUDED.smart,
          prepear_id = COALESCE(EXCLUDED.prepear_id, cookbooks.prepear_id), updated_at = now()
        WHERE cookbooks.owner_id = EXCLUDED.owner_id
        RETURNING id`,
-      [c.id, c.name, covers, c.prepearId ?? null, c.createdAt, c.color ?? null, covers[0] || null, owner],
+      [c.id, c.name, covers, c.prepearId ?? null, c.createdAt, c.color ?? null, covers[0] || null, owner, c.smart ? JSON.stringify(c.smart) : null],
     )) as { rows: unknown[] };
     if (!kept.rows.length) throw new NotYours('That cookbook isn’t yours.');
     await client.query('DELETE FROM cookbook_recipes WHERE cookbook_id = $1', [c.id]);

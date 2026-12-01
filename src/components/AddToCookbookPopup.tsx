@@ -35,7 +35,8 @@ export default function AddToCookbookPopup({ opened, recipe, onClosed }: Props) 
   }, [opened]);
 
   const original = (id: string) => cookbooks.find((c) => c.id === id);
-  const sorted = [...cookbooks.map((c) => changed.get(c.id) ?? c), ...made].sort(byName);
+  // issue #69: a smart cookbook fills itself, so it isn't one to put a recipe in
+  const sorted = [...cookbooks.filter((c) => !c.smart).map((c) => changed.get(c.id) ?? c), ...made].sort(byName);
 
   const newCookbook = () =>
     f7.dialog.prompt('It starts with this recipe in it.', 'New Cookbook', (name: string) => {

@@ -3,14 +3,15 @@
 // On the live site the cache is kept in IndexedDB, so recipes open offline in the kitchen.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { del, get, set } from 'idb-keyval';
 import { ApiError, backend, demoSlow, isDemo } from './api';
 import { useAuth } from './auth';
-import { Settings, type CookbookSort, type Recipe, type SortKey } from '../lib/recipe';
-import { tidy, type Cookbook } from '../lib/cookbook';
+import { newId, Settings, type CookbookSort, type Recipe, type SortKey } from '../lib/recipe';
+import { asKept, emptyCookbook, tidy, withSmartRecipes, type Cookbook } from '../lib/cookbook';
+import { typeRules } from '../lib/smart';
 import type { Planned } from '../lib/planner';
 import type { GroceryItem } from '../lib/groceries';
 import { isNamed, nameOf, namesMap, type GroceryName } from '../lib/grocery-names';
@@ -265,6 +266,13 @@ export function useCookbooks() {
   const qc = useQueryClient();
   const enabled = useAuth().status === 'signedIn';
   const query = useQuery({ queryKey: COOKBOOKS, queryFn: fetchCookbooks, enabled });
+  // issue #69: a smart cookbook's recipes are the ones matching its rules, worked out here as recipes change
+  const recipes = useQuery({ queryKey: RECIPES, queryFn: fetchRecipes, enabled }).data;
+  const types = useQuery({ queryKey: SETTINGS, queryFn: backend.getSettings, enabled }).data?.recipeTypes;
+  const cookbooks = useMemo(
+    () => (query.data ?? []).map((c) => withSmartRecipes(c, recipes ?? [], types ?? Settings.parse({}).recipeTypes)),
+    [query.data, recipes, types],
+  );
 
   const save = useMutation({
     mutationKey: ['save-cookbook'],
@@ -301,20 +309,57 @@ export function useCookbooks() {
   });
 
   return {
-    cookbooks: query.data ?? [],
+    cookbooks,
     loading: query.isPending && enabled,
     loadError: !query.data && query.error instanceof Error ? query.error.message : null,
     reload: () => query.refetch(),
     // issue #171: a recipe in a section is kept out of Uncategorized, so an older copy is put right when it's next saved
-    saveCookbook: (c: Cookbook) => save.mutate(tidy(c)),
+    // issue #69: a smart cookbook is kept with its rules only, never the recipes they match
+    saveCookbook: (c: Cookbook) => save.mutate(asKept(tidy(c))),
     /** for the Prepear import: waits for the server, and throws if it refuses */
     saveCookbookNow: async (c: Cookbook) => {
-      const saved = await backend.saveCookbook(tidy(c));
+      const saved = await backend.saveCookbook(asKept(tidy(c)));
       qc.setQueryData<Cookbook[]>(COOKBOOKS, (list = []) => upsert(list, saved));
       return saved;
     },
     deleteCookbook: (id: string) => remove.mutate(id),
   };
+}
+
+/**
+ * Issue #69, step 4: rendered once, in the app. Each type gets a smart cookbook of its own ("Soup": Type is Soup) as soon
+ * as a recipe has it, once: the types it was made for are kept in settings (`typeCookbooks`), so one the user deleted
+ * isn't made again. Only with the recipes, cookbooks and settings fresh from the server and no settings on their way,
+ * so a list still loading never makes a second one.
+ */
+export function TypeCookbooks() {
+  const qc = useQueryClient();
+  const enabled = useAuth().status === 'signedIn';
+  const recipesQuery = useQuery({ queryKey: RECIPES, queryFn: fetchRecipes, enabled });
+  const booksQuery = useQuery({ queryKey: COOKBOOKS, queryFn: fetchCookbooks, enabled });
+  const settingsQuery = useQuery({ queryKey: SETTINGS, queryFn: backend.getSettings, enabled });
+  const settingsOnTheirWay = useIsMutating({ mutationKey: ['save-settings'] });
+  const { saveCookbook } = useCookbooks();
+  const { changeSettings } = useStore();
+  const fresh = [recipesQuery, booksQuery, settingsQuery].every((q) => q.isFetchedAfterMount && !q.isFetching && q.isSuccess);
+  const settings = settingsQuery.data;
+  const recipes = recipesQuery.data;
+  const books = booksQuery.data;
+  useEffect(() => {
+    if (!enabled || !fresh || settingsOnTheirWay || !settings || !recipes || !books) return;
+    const made = new Set(settings.typeCookbooks);
+    const used = new Set(recipes.map((r) => r.type).filter((t): t is string => !!t));
+    const due = settings.recipeTypes.filter((t) => used.has(t.id) && !made.has(t.id));
+    if (!due.length) return;
+    for (const t of due) {
+      // one made for it already (another phone, or before the settings were saved) isn't made twice
+      if (books.some((c) => c.smart?.type === t.id)) continue;
+      saveCookbook({ ...emptyCookbook(t.name, newId), smart: typeRules(t.id, newId()) });
+    }
+    const latest = qc.getQueryData<Settings>(SETTINGS) ?? settings;
+    changeSettings({ typeCookbooks: [...new Set([...latest.typeCookbooks, ...due.map((t) => t.id)])] });
+  }, [enabled, fresh, settingsOnTheirWay, settings, recipes, books]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 /**

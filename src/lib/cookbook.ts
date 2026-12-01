@@ -2,7 +2,8 @@
 // never recipe data (CLAUDE.md data rules): the app looks the recipes up, and a recipe deleted elsewhere just drops out.
 
 import { z } from 'zod';
-import { coverPhoto, type Recipe } from './recipe';
+import { coverPhoto, type Recipe, type RecipeType } from './recipe';
+import { Smart, smartRecipes } from './smart';
 
 const id = z.string().min(1).max(64);
 const recipeIds = z.array(id).max(2000);
@@ -42,6 +43,11 @@ export const Cookbook = z.object({
   color: z.enum(BOOK_COLORS).optional(),
   /** Prepear's id for a cookbook brought in from it (#14's export), so it isn't brought in twice */
   prepearId: id.optional(),
+  /**
+   * Issue #69: a smart cookbook's rules. It keeps no recipes or sections of its own: its recipes are the ones that match
+   * (`withSmartRecipes()` fills them in on the phone, newest first) and it's kept with none (`asKept()`).
+   */
+  smart: Smart.optional(),
   /** ISO timestamps */
   createdAt: z.string(),
   updatedAt: z.string().optional(),
@@ -59,6 +65,13 @@ export const emptyCookbook = (name: string, newId: () => string): Cookbook => ({
   sections: [],
   createdAt: new Date().toISOString(),
 });
+
+/** A smart cookbook as the app shows it: its recipes are the ones matching its rules, newest first, with no sections. */
+export const withSmartRecipes = (c: Cookbook, recipes: Recipe[], types: RecipeType[]): Cookbook =>
+  c.smart ? { ...c, recipeIds: smartRecipes(c.smart, recipes, types).map((r) => r.id), sections: [] } : c;
+
+/** A cookbook as it's kept: a smart one keeps only its rules, never the recipes they match. */
+export const asKept = (c: Cookbook): Cookbook => (c.smart ? { ...c, recipeIds: [], sections: [] } : c);
 
 /** The recipes in one of the cookbook's sections. */
 const sectioned = (c: Pick<Cookbook, 'sections'>) => new Set(c.sections.flatMap((s) => s.recipeIds));

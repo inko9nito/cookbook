@@ -896,30 +896,20 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 .chip.ck-chip.ck-type-chip .ck-icon { color: var(--ck-fg2); }
 /* Filter by Tag (#69): Any tag | All tags and, at the right, how many are selected and Clear, on one row; close under
    the search field and over the list (the user found the gaps too big) */
-/* issue #69: smart cookbooks. The sparkle before "Smart" on a card or list row, and before the rules on its page (Tomato
+/* issue #69: smart cookbooks. The sparkle before "Smart" on a card or list row, and before the filters on its page (Tomato
    ink, the accent for text) */
 .ck-smart-mark { vertical-align: -2px; margin-right: 4px; color: var(--ck-accent-ink); }
-.ck-book-hero-rules { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 1.35; color: var(--ck-fg2); }
-.ck-book-hero-rules .ck-icon { flex: none; color: var(--ck-accent-ink); }
+.ck-book-hero-filters { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; line-height: 1.35; color: var(--ck-fg2); }
+.ck-book-hero-filters .ck-icon { flex: none; color: var(--ck-accent-ink); }
 /* a hand-made cookbook named for a type offers to become smart: a card with its question and two buttons under it */
 .block.ck-make-smart { margin: 12px 0; }
 .ck-sec-empty.ck-make-smart-card { flex-direction: column; align-items: stretch; gap: 12px; }
 .ck-sec-empty.ck-make-smart-card p { color: var(--ck-fg); }
 .ck-make-smart-buttons { display: flex; gap: 8px; }
 .ck-make-smart-buttons .button { gap: 6px; }
-/* the rules screen: each rule a sentence of buttons (what ▾, how ▾, the value), wrapping when it's long; a typed value
-   is a field the same height and shape as the buttons */
-.list.ck-rules-list .ck-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; min-width: 0; }
-.list.ck-rules-list .item-inner { padding-top: 0; padding-bottom: 0; }
-.ck-rule-word, .ck-rule-unit { font-size: 15px; color: var(--ck-fg2); }
-.ck-rule-typed { display: inline-flex; align-items: center; gap: 6px; }
-.list.ck-rules-list input.ck-rule-input {
-  height: 32px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--ck-strong); border-radius: 16px;
-  background-color: var(--ck-surface); font: inherit; font-size: 15px; color: var(--ck-fg); min-width: 0;
-}
-.list.ck-rules-list input.ck-rule-input::placeholder { color: var(--ck-muted); }
-.block.ck-smart-match { justify-content: flex-start; }
-.list.ck-rules-add { margin-top: 12px; }
+/* the filters screen: rows like a shop's Filter screen, what's set at the right in the text colour ("Any" stays muted) */
+.list.ck-smart-rows .ck-smart-row-set .item-after { color: var(--ck-fg); }
+.list.ck-smart-clear { margin-top: 12px; }
 .block.ck-tags-match { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
 .block.ck-tags-match .segmented { flex: none; width: auto; }
 .block.ck-tags-match .segmented .button { padding: 0 14px; }

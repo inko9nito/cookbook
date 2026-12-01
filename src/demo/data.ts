@@ -1,5 +1,6 @@
 // Sample recipes: the demo backend (local checks) starts with these, and the first database migration seeds them.
 
+import { typeSmart } from '../lib/smart';
 import type { Ingredient, Recipe, Step } from '../lib/recipe';
 import { addDays, type Day, type Planned } from '../lib/planner';
 import type { Cookbook } from '../lib/cookbook';
@@ -260,7 +261,7 @@ export const demoCookbooks = (): Cookbook[] => [
     coverRecipeId: null,
     recipeIds: [],
     sections: [],
-    smart: { match: 'all', rules: [{ id: 'k5-r1', field: 'type', test: 'is', value: 'meat' }], type: 'meat' },
+    smart: typeSmart('meat'),
     createdAt: '2026-12-01T10:00:00.000Z',
   },
 ];

@@ -44,7 +44,7 @@ export const Cookbook = z.object({
   /** Prepear's id for a cookbook brought in from it (#14's export), so it isn't brought in twice */
   prepearId: id.optional(),
   /**
-   * Issue #69: a smart cookbook's rules. It keeps no recipes or sections of its own: its recipes are the ones that match
+   * Issue #69: a smart cookbook's filters. It keeps no recipes or sections of its own: its recipes are the ones that match
    * (`withSmartRecipes()` fills them in on the phone, newest first) and it's kept with none (`asKept()`).
    */
   smart: Smart.optional(),
@@ -66,11 +66,11 @@ export const emptyCookbook = (name: string, newId: () => string): Cookbook => ({
   createdAt: new Date().toISOString(),
 });
 
-/** A smart cookbook as the app shows it: its recipes are the ones matching its rules, newest first, with no sections. */
+/** A smart cookbook as the app shows it: its recipes are the ones matching its filters, newest first, with no sections. */
 export const withSmartRecipes = (c: Cookbook, recipes: Recipe[], types: RecipeType[]): Cookbook =>
   c.smart ? { ...c, recipeIds: smartRecipes(c.smart, recipes, types).map((r) => r.id), sections: [] } : c;
 
-/** A cookbook as it's kept: a smart one keeps only its rules, never the recipes they match. */
+/** A cookbook as it's kept: a smart one keeps only its filters, never the recipes they match. */
 export const asKept = (c: Cookbook): Cookbook => (c.smart ? { ...c, recipeIds: [], sections: [] } : c);
 
 /** The recipes in one of the cookbook's sections. */

@@ -12,8 +12,8 @@ type Props = {
   counts?: Map<string, number>;
   /** a No type tile at the end (Recipes' filter) */
   noTypeTile?: boolean;
-  /** the words at the top right that take the pick away ("Show all", "Remove"), shown while something is picked; none: a type must be picked (a smart cookbook's rule) */
-  clearLabel?: string;
+  /** the words at the top right that take the pick away ("Show all", "Remove"), shown while something is picked */
+  clearLabel: string;
   onPick: (id: string | null) => void;
   onClosed: () => void;
 };
@@ -46,7 +46,7 @@ export default function TypeSheet({ opened, title, types, picked, counts, noType
           <b>{title}</b>
         </div>
         <div className="right">
-          {picked && clearLabel && (
+          {picked && (
             <Link sheetClose onClick={() => onPick(null)}>
               {clearLabel}
             </Link>

@@ -16,7 +16,7 @@ import EditCoverPopup from '../components/EditCoverPopup';
 import { CookbookPlates } from '../components/ui/CookbookTile';
 import OrganizePopup from '../components/OrganizePopup';
 import SmartCookbookPopup from '../components/SmartCookbookPopup';
-import { typeNamed, rulesText, typeRules } from '../lib/smart';
+import { typeNamed, smartText, typeSmart } from '../lib/smart';
 import { useCookbooks, useStore } from '../data/store';
 import { changeNote, colorOf, platePhotos, cookbookRecipeIds, coversOf, existing, recipeIdsOf, uncategorizedIds, withRecipeIds, type BookColor, type Cookbook } from '../lib/cookbook';
 import { CookbookSort, newId, SORT_LABELS, sortRecipes, typeOf, type Recipe } from '../lib/recipe';
@@ -61,7 +61,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   const [adding, setAdding] = useState(false);
   const [choosingCover, setChoosingCover] = useState(false);
   const [organizing, setOrganizing] = useState(false);
-  const [editingRules, setEditingRules] = useState(false);
+  const [editingFilters, setEditingFilters] = useState(false);
 
   const book = cookbooks.find((c) => c.id === f7route?.params.id);
   const sectionId = f7route?.params.sectionId ?? null;
@@ -147,7 +147,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
       </Page>
     );
   }
-  // issue #69: a smart cookbook fills itself from its rules: no adding, sections or Organize, and no manual order
+  // issue #69: a smart cookbook fills itself from its filters: no adding, sections or Organize, and no manual order
   const smart = book.smart;
   const types = settings.recipeTypes;
   // something for Organize to order: recipes, or sections to move
@@ -224,7 +224,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
 
   // issue #69, step 4: a hand-made cookbook named for a type ("Soups") offers, once, to become that type's smart cookbook
   const namedFor = !smart && !section ? typeNamed(book.name, types) : undefined;
-  const typeBook = namedFor ? cookbooks.find((c) => c.smart?.type === namedFor.id && c.id !== book.id) : undefined;
+  const typeBook = namedFor ? cookbooks.find((c) => c.smart?.forType === namedFor.id && c.id !== book.id) : undefined;
   const offerSmart = !!namedFor && !settings.keptCookbooks.includes(book.id);
   const keepAsIs = () => changeSettings({ keptCookbooks: [...settings.keptCookbooks.filter((id) => cookbooks.some((c) => c.id === id)), book.id] });
   const makeSmart = () => {
@@ -252,7 +252,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         'Make It Smart?',
         () => {
           giveType();
-          save({ ...book, recipeIds: [], sections: [], smart: typeRules(namedFor.id, newId()) });
+          save({ ...book, recipeIds: [], sections: [], smart: typeSmart(namedFor.id) });
           if (!settings.typeCookbooks.includes(namedFor.id)) changeSettings({ typeCookbooks: [...settings.typeCookbooks, namedFor.id] });
           say(`“${book.name}” is smart now`);
         },
@@ -336,11 +336,11 @@ export default function CookbookPage({ f7route, f7router }: Props) {
             {book.sections.length > 0 && ` · ${count(book.sections.length, 'section')}`}
             {sortNote}
           </p>
-          {/* issue #69: what fills a smart cookbook, in words; tapping it edits the rules */}
+          {/* issue #69: what fills a smart cookbook, in words; tapping it edits its filters */}
           {smart && (
-            <Link noLinkClass className="ck-book-hero-rules" onClick={() => setEditingRules(true)}>
+            <Link noLinkClass className="ck-book-hero-filters" onClick={() => setEditingFilters(true)}>
               <Sparkles size={14} strokeWidth={2} className="ck-icon" aria-hidden="true" />
-              <span>{rulesText(smart, types)}</span>
+              <span>{smartText(smart, types)}</span>
             </Link>
           )}
         </div>
@@ -382,9 +382,9 @@ export default function CookbookPage({ f7route, f7router }: Props) {
 
       {!hasAny && (
         <Block key="empty" className="ck-list-state">
-          <p className="ck-note">{smart ? 'No recipes match its rules yet.' : section ? 'No recipes in this section yet.' : 'No recipes in this cookbook yet.'}</p>
-          <Button round fill className="ck-main ck-inline-button" onClick={() => (smart ? setEditingRules(true) : setAdding(true))}>
-            {smart ? 'Edit rules' : 'Add recipes'}
+          <p className="ck-note">{smart ? 'No recipes match its filters yet.' : section ? 'No recipes in this section yet.' : 'No recipes in this cookbook yet.'}</p>
+          <Button round fill className="ck-main ck-inline-button" onClick={() => (smart ? setEditingFilters(true) : setAdding(true))}>
+            {smart ? 'Edit filters' : 'Add recipes'}
           </Button>
         </Block>
       )}
@@ -444,7 +444,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         groups={[
           // the user's order and words (#39); Add Recipes is the bar's +
           [
-            !!smart && { label: 'Edit Rules', icon: ListFilter, onClick: () => setEditingRules(true) },
+            !!smart && { label: 'Edit Filters', icon: ListFilter, onClick: () => setEditingFilters(true) },
             !uncategorized && { label: 'Rename', icon: Pencil, onClick: rename },
             !section && { label: 'Edit Cover', icon: ImageIcon, onClick: () => setChoosingCover(true) },
           ],
@@ -487,14 +487,14 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         onClosed={() => setAdding(false)}
       />
       <SmartCookbookPopup
-        key="rules"
-        opened={editingRules}
+        key="filters"
+        opened={editingFilters}
         cookbook={book}
         onDone={(c) => {
           save(c);
-          setEditingRules(false);
+          setEditingFilters(false);
         }}
-        onClosed={() => setEditingRules(false)}
+        onClosed={() => setEditingFilters(false)}
       />
       <EditCoverPopup key="cover" opened={choosingCover} cookbook={book} byId={byId} onDone={saveCover} onClosed={() => setChoosingCover(false)} />
       <OrganizePopup

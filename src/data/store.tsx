@@ -11,7 +11,7 @@ import { ApiError, backend, demoSlow, isDemo } from './api';
 import { useAuth } from './auth';
 import { newId, Settings, type CookbookSort, type Recipe, type SortKey } from '../lib/recipe';
 import { asKept, emptyCookbook, tidy, withSmartRecipes, type Cookbook } from '../lib/cookbook';
-import { typeRules } from '../lib/smart';
+import { typeSmart } from '../lib/smart';
 import type { Planned } from '../lib/planner';
 import type { GroceryItem } from '../lib/groceries';
 import { isNamed, nameOf, namesMap, type GroceryName } from '../lib/grocery-names';
@@ -266,7 +266,7 @@ export function useCookbooks() {
   const qc = useQueryClient();
   const enabled = useAuth().status === 'signedIn';
   const query = useQuery({ queryKey: COOKBOOKS, queryFn: fetchCookbooks, enabled });
-  // issue #69: a smart cookbook's recipes are the ones matching its rules, worked out here as recipes change
+  // issue #69: a smart cookbook's recipes are the ones matching its filters, worked out here as recipes change
   const recipes = useQuery({ queryKey: RECIPES, queryFn: fetchRecipes, enabled }).data;
   const types = useQuery({ queryKey: SETTINGS, queryFn: backend.getSettings, enabled }).data?.recipeTypes;
   const cookbooks = useMemo(
@@ -314,7 +314,7 @@ export function useCookbooks() {
     loadError: !query.data && query.error instanceof Error ? query.error.message : null,
     reload: () => query.refetch(),
     // issue #171: a recipe in a section is kept out of Uncategorized, so an older copy is put right when it's next saved
-    // issue #69: a smart cookbook is kept with its rules only, never the recipes they match
+    // issue #69: a smart cookbook is kept with its filters only, never the recipes they match
     saveCookbook: (c: Cookbook) => save.mutate(asKept(tidy(c))),
     /** for the Prepear import: waits for the server, and throws if it refuses */
     saveCookbookNow: async (c: Cookbook) => {
@@ -353,8 +353,8 @@ export function TypeCookbooks() {
     if (!due.length) return;
     for (const t of due) {
       // one made for it already (another phone, or before the settings were saved) isn't made twice
-      if (books.some((c) => c.smart?.type === t.id)) continue;
-      saveCookbook({ ...emptyCookbook(t.name, newId), smart: typeRules(t.id, newId()) });
+      if (books.some((c) => c.smart?.forType === t.id)) continue;
+      saveCookbook({ ...emptyCookbook(t.name, newId), smart: typeSmart(t.id) });
     }
     const latest = qc.getQueryData<Settings>(SETTINGS) ?? settings;
     changeSettings({ typeCookbooks: [...new Set([...latest.typeCookbooks, ...due.map((t) => t.id)])] });

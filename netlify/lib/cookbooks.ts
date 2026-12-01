@@ -42,7 +42,7 @@ function assemble(books: BookRow[], sections: SectionRow[], entries: EntryRow[])
       .map((s) => ({ id: s.id, name: s.name, coverRecipeId: s.cover_recipe_id, recipeIds: places.get(placeKey(b.id, s.id)) ?? [] })),
     ...(b.color ? { color: b.color as Cookbook['color'] } : {}),
     ...(b.prepear_id ? { prepearId: b.prepear_id } : {}),
-    // issue #69: a smart cookbook's rules (jsonb comes back parsed; a string from an older driver is read too)
+    // issue #69: a smart cookbook's filters (jsonb comes back parsed; a string from an older driver is read too)
     ...(b.smart ? { smart: Smart.parse(typeof b.smart === 'string' ? JSON.parse(b.smart) : b.smart) } : {}),
     createdAt: iso(b.created_at),
     updatedAt: iso(b.updated_at),
@@ -77,7 +77,7 @@ export class DuplicatePrepearCookbook extends Error {}
 
 /** Insert or replace a cookbook with its sections and recipes. */
 export async function saveCookbook(db: Db, owner: string, input: Cookbook): Promise<Cookbook> {
-  // a smart cookbook (issue #69) keeps its rules, never recipes or sections
+  // a smart cookbook (issue #69) keeps its filters, never recipes or sections
   const c = asKept(Cookbook.parse(input));
   const client = await db.pool.connect();
   try {

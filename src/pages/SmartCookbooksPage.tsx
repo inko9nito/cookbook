@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Page, Navbar, List, ListItem, ListButton, BlockFooter, SwipeoutActions, SwipeoutButton } from 'framework7-react';
 import { useCookbooks, useStore } from '../data/store';
 import { byName, recipeCount, type Cookbook } from '../lib/cookbook';
-import { rulesText } from '../lib/smart';
+import { smartText } from '../lib/smart';
 import SmartCookbookPopup from '../components/SmartCookbookPopup';
 import { say } from '../components/ui/toast';
 
 /**
  * Issue #69: Settings → Smart Cookbooks, every smart cookbook in one place (the user asked for a settings section, like
- * Apple Music's smart playlists): each one's name, its rules in words and how many recipes match. Tap one to edit its
- * rules (the same screen as a smart cookbook's Edit Rules), swipe to delete it (Undo puts it back), Add a Smart
+ * Apple Music's smart playlists): each one's name, its filters in words and how many recipes match. Tap one to edit its
+ * filters (the same screen as a smart cookbook's Edit Filters), swipe to delete it (Undo puts it back), Add a Smart
  * Cookbook. They show on the Cookbooks tab like any other.
  */
 export default function SmartCookbooksPage() {
@@ -35,7 +35,7 @@ export default function SmartCookbooksPage() {
               link="#"
               swipeout
               title={c.name}
-              footer={rulesText(c.smart!, settings.recipeTypes)}
+              footer={smartText(c.smart!, settings.recipeTypes)}
               after={recipeCount(c.recipeIds.length)}
               onClick={() => setEditing(c)}
               onSwipeoutDeleted={() => remove(c)}
@@ -51,10 +51,10 @@ export default function SmartCookbooksPage() {
         <ListButton onClick={() => setEditing('new')}>Add a Smart Cookbook</ListButton>
       </List>
       <BlockFooter key="about">
-        A smart cookbook fills itself with the recipes that match its rules, as they change. Each type gets one as soon as a recipe has it.
+        A smart cookbook fills itself with the recipes that match its filters, as they change. Each type gets one as soon as a recipe has it.
       </BlockFooter>
       <SmartCookbookPopup
-        key="rules"
+        key="filters"
         opened={!!editing}
         cookbook={editing === 'new' ? null : editing}
         onDone={(c) => {

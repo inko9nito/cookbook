@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { deleteRecipe, listRecipes, saveRecipe } from './recipes';
 import { emptyRecipe } from '../../src/lib/recipe';
 import type { Cookbook } from '../../src/lib/cookbook';
+import { emptySmart } from '../../src/lib/smart';
 
 // the admin's cookbook, the original one (issue #146)
 const A = '';
@@ -105,13 +106,13 @@ describe('cookbooks in the database', () => {
     expect((await saveCookbook(db, A, book({ id: 'p1', name: 'Renamed', sections: [] }))).prepearId).toBe('prep-1');
   });
 
-  // issue #69: a smart cookbook keeps its rules and never recipes or sections, whatever the phone sends
-  test('a smart cookbook keeps its rules, no recipes or sections', async () => {
-    const smart = { match: 'any' as const, rules: [{ id: 'x1', field: 'type' as const, test: 'is' as const, value: 'soup' }], type: 'soup' };
+  // issue #69: a smart cookbook keeps its filters and never recipes or sections, whatever the phone sends
+  test('a smart cookbook keeps its filters, no recipes or sections', async () => {
+    const smart = { ...emptySmart(), type: 'soup', tags: ['quick'], tagMode: 'all' as const, maxMinutes: 30, made: 'never' as const };
     const saved = await saveCookbook(db, A, book({ id: 'sm1', name: 'Soup', smart }));
     expect(saved).toMatchObject({ id: 'sm1', smart, recipeIds: [], sections: [] });
     expect((await listCookbooks(db, A)).find((c) => c.id === 'sm1')?.smart).toEqual(smart);
-    // made ordinary again: no rules
+    // made ordinary again: no filters
     expect((await saveCookbook(db, A, book({ id: 'sm1', name: 'Soup', sections: [] }))).smart).toBeUndefined();
     await deleteCookbook(db, A, 'sm1');
   });

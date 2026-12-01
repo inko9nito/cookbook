@@ -40,7 +40,7 @@ export default function CookbooksPage({ f7router }: Props) {
   const sorted = [...cookbooks].sort(byName);
   // no cookbooks (issue #118): only the title and + stay; the count and the tiles/list switch go until there's one
   const empty = !loading && !loadError && sorted.length === 0;
-  // issue #69: + offers a cookbook you fill or a smart one that fills itself from rules
+  // issue #69: + offers a cookbook you fill or a smart one that fills itself from filters
   const [addOpen, setAddOpen] = useState(false);
   const [smartOpen, setSmartOpen] = useState(false);
   const add = () => setAddOpen(true);
@@ -70,6 +70,29 @@ export default function CookbooksPage({ f7router }: Props) {
           )}
         </NavRight>
       </Navbar>
+      {/* the + menu and the smart cookbook screen come first: Framework7 moves an open menu or popup out of the page, and
+          React then can't put the grid in before it when the cookbooks arrive while it's open (it crashed, slow network) */}
+      <Menu
+        key="add-menu"
+        opened={addOpen}
+        onClosed={() => setAddOpen(false)}
+        groups={[
+          [
+            { label: 'New Cookbook', icon: BookPlus, onClick: addPlain },
+            { label: 'New Smart Cookbook', icon: Sparkles, onClick: () => setSmartOpen(true) },
+          ],
+        ]}
+      />
+      <SmartCookbookPopup
+        key="smart"
+        opened={smartOpen}
+        onDone={(c) => {
+          saveCookbook(c);
+          setSmartOpen(false);
+          f7router?.navigate(`/cookbook/${c.id}/`);
+        }}
+        onClosed={() => setSmartOpen(false)}
+      />
 
       {/* keys: Page leaves out the blocks that aren't shown and lists the rest by position (see RecipesPage) */}
       {(loading || sorted.length > 0) && (
@@ -124,28 +147,6 @@ export default function CookbooksPage({ f7router }: Props) {
           })}
         </List>
       )}
-
-      <Menu
-        key="add-menu"
-        opened={addOpen}
-        onClosed={() => setAddOpen(false)}
-        groups={[
-          [
-            { label: 'New Cookbook', icon: BookPlus, onClick: addPlain },
-            { label: 'New Smart Cookbook', icon: Sparkles, onClick: () => setSmartOpen(true) },
-          ],
-        ]}
-      />
-      <SmartCookbookPopup
-        key="smart"
-        opened={smartOpen}
-        onDone={(c) => {
-          saveCookbook(c);
-          setSmartOpen(false);
-          f7router?.navigate(`/cookbook/${c.id}/`);
-        }}
-        onClosed={() => setSmartOpen(false)}
-      />
     </Page>
   );
 }

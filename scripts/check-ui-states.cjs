@@ -455,7 +455,16 @@ async function swipeLeft(ctx, page, locator) {
       const p = document.querySelector('.view.tab-active .page-current');
       return Math.round(p.querySelector('.ck-count').getBoundingClientRect().top - p.querySelector('.subnavbar').getBoundingClientRect().bottom);
     });
-    if (gap < 8) throw new Error(`the count line starts ${gap}px below the bar`);
+    if (gap < 2) throw new Error(`the count line starts ${gap}px below the bar`);
+    // and close under it and over the tiles (the user found the space around it too airy): a little air, never a band
+    const around = await page.evaluate(() => {
+      const p = document.querySelector('.view.tab-active .page-current');
+      const text = p.querySelector('.ck-count > *').getBoundingClientRect();
+      const chips = p.querySelector('.subnavbar .ck-chips').getBoundingClientRect();
+      const tile = p.querySelector('.ck-card-grid .ck-card-photo').getBoundingClientRect();
+      return { above: Math.round(text.top - chips.bottom), below: Math.round(tile.top - text.bottom) };
+    });
+    if (around.above > 20 || around.below > 16) throw new Error(`${around.above}px over the count line and ${around.below}px under it`);
   });
   // issue #99: at the top, the search bar sits flat on the page (no line or shadow); they show once the recipes scroll
   await step('01d-recipes-bar-edge-on-scroll', async () => {

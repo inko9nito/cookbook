@@ -660,9 +660,12 @@ html.ios .subnavbar.ck-docked-bar .subnavbar-inner { flex-direction: column; ali
 .page.ck-groceries { --f7-subnavbar-height: calc(4px + 44px + 12px); }
 html.ios .subnavbar.ck-search-bar .searchbar { flex: none; width: auto; margin: 4px 16px 0; }
 .subnavbar.ck-search-bar .ck-chips-scroll { flex: none; margin-top: 12px; padding: 0 16px; }
-/* the count line starts the scrolling content, a little under the hairline */
+/* the count line starts the scrolling content, close under the bar and close over what it counts (the user found
+   Framework7's 35px block margins around it too airy): 12px under it everywhere, and what follows starts right there */
+.block.ck-count { margin-top: 12px; margin-bottom: 12px; }
 .page.ck-recipes-page .block.ck-count,
-.page.ck-cookbook-page .block.ck-count { margin-top: 16px; }
+.page.ck-cookbook-page .block.ck-count { margin-top: 4px; }
+.block.ck-count + .block { margin-top: 0; }
 
 /* ── Photos ── */
 .ck-photo { background-color: var(--ck-soft); background-size: cover; background-position: center; }

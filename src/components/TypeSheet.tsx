@@ -39,6 +39,8 @@ export default function TypeSheet({ opened, title, types, picked, counts, noType
       style={{ height: 'auto', maxHeight: '85vh' }}
       className="ck-type-sheet"
     >
+      {/* a grabber says it swipes down to close, as iOS sheets do (Framework7's swipeToClose does the swipe) */}
+      <div className="ck-sheet-grabber" aria-hidden="true" />
       <Toolbar>
         <div className="left">
           <b>{title}</b>
@@ -64,7 +66,7 @@ export default function TypeSheet({ opened, title, types, picked, counts, noType
                 onClick={() => onPick(id)}
                 aria-pressed={picked === id}
               >
-                <Icon size={26} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />
+                <Icon size={22} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />
                 <span className="ck-type-tile-name">{name}</span>
                 {counts && <span className="ck-type-tile-count">{n ? `${n} ${n === 1 ? 'recipe' : 'recipes'}` : 'None yet'}</span>}
               </Link>

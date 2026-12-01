@@ -516,6 +516,18 @@ async function swipeLeft(ctx, page, locator) {
     if (tiles.length !== 12 || tiles[0] !== 'Meat and poultry:4 recipes:true' || tiles[11] !== 'No type:None yet:true' || !tiles.includes('Sides:1 recipe:true')) throw new Error(`the tiles read ${tiles.join(', ')}`);
     if (await page.locator(`${TYPE_SHEET} .toolbar a`, { hasText: 'Show all' }).count()) throw new Error('Show all shows with no type picked');
   });
+  // it swipes down to close (Framework7's swipeToClose; the grabber says so)
+  await step('02-recipes-type-sheet-swipe', async () => {
+    if (!(await page.locator(`${TYPE_SHEET} .ck-sheet-grabber`).count())) throw new Error('the sheet has no grabber');
+    const head = await page.locator(`${TYPE_SHEET} .toolbar`).boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    const x = head.x + head.width / 2, y = head.y + 10;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 15; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 25 * i }] }); await page.waitForTimeout(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await cdp.detach(); await page.waitForTimeout(900);
+    if (await page.locator(TYPE_SHEET).count()) throw new Error('swiping down didn’t close the sheet');
+    await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(700);
+  });
   await step('02a-recipes-type-picked', async () => {
     await pickType('Meat and poultry');
     if (await page.locator(TYPE_SHEET).count()) throw new Error('the sheet stays open after picking');

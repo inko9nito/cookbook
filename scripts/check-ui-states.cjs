@@ -2686,9 +2686,12 @@ async function swipeLeft(ctx, page, locator) {
     await page.evaluate(() => { const pc = document.querySelector('.view.tab-active .page-current .page-content'); pc.scrollTop = pc.scrollHeight; });
     await page.waitForTimeout(500);
     const sections = (await page.locator(`${CUR} .ck-panel-rest .ck-sec h2`).allTextContents()).join(',');
-    if (sections !== 'Directions,Notes,Labels,Cookbooks,Planned,Source') throw new Error(`the page ends with ${sections}`);
-    const labels = (await page.locator(`${CUR} .ck-belongs .chip:not(.ck-book-chip):not(.ck-plan-chip)`).allTextContents()).join(',');
-    if (labels !== 'Side,Dessert,Holiday') throw new Error(`the labels are ${labels}`);
+    // issue #69: its type (with its icon) comes before the labels, which are only tags now
+    if (sections !== 'Directions,Notes,Type,Labels,Cookbooks,Planned,Source') throw new Error(`the page ends with ${sections}`);
+    const type = (await page.locator(`${CUR} .ck-type-chip`).textContent()).trim();
+    if (type !== 'Sides') throw new Error(`the type chip reads ${type}`);
+    const labels = (await page.locator(`${CUR} .ck-belongs .chip:not(.ck-book-chip):not(.ck-plan-chip):not(.ck-type-chip)`).allTextContents()).join(',');
+    if (labels !== 'Holiday') throw new Error(`the labels are ${labels}`);
     const books = (await page.locator(`${CUR} .ck-book-chip`).allTextContents()).join(',');
     if (books !== 'Everything else · Meat,Grilling') throw new Error(`the cookbook chips are ${books}`);
     if ((await page.locator(`${CUR} .ck-book-chip[class*="ck-tint-"]`).count()) !== 2) throw new Error('the cookbook chips have no colour');
@@ -2704,11 +2707,13 @@ async function swipeLeft(ctx, page, locator) {
   await step('41c-label-chip-filters', async () => {
     await page.evaluate(() => { const pc = document.querySelector('.view.tab-active .page-current .page-content'); pc.scrollTop = pc.scrollHeight; });
     await page.waitForTimeout(400);
-    await page.locator(`${CUR} .ck-belongs .chip`, { hasText: 'Dessert' }).tap(); await page.waitForTimeout(1000);
-    const on = (await page.locator(`${CUR} .ck-chips .chip.ck-chip-on`).allTextContents()).join(',');
-    if (on !== 'Dessert') throw new Error(`the Dessert label left Recipes filtered by "${on}"`);
+    await page.locator(`${CUR} .ck-belongs .chip`, { hasText: 'Holiday' }).tap(); await page.waitForTimeout(1000);
+    // Recipes filtered by just that tag (issue #69: the Tags button says so; any type)
+    if ((await filterButtons()).join('|') !== 'Type|Holiday*') throw new Error(`the Holiday label left Recipes filtered by ${(await filterButtons()).join(', ')}`);
     if ((await page.locator('#view-recipes > .page').count()) !== 1) throw new Error('the label didn’t go back to the recipe list');
-    await page.locator(`${CUR} .ck-chips .chip`, { hasText: 'All' }).first().tap(); await page.waitForTimeout(600);
+    await page.locator(`${CUR} .ck-filter-button`).nth(1).tap(); await page.waitForTimeout(700);
+    await page.locator(`${TAGS_POP} .ck-tags-clear-link`).tap();
+    await tagsDone();
   });
 
   // One browser history for every tab: a page deep in two tabs at once made one back move both. Leaving a tab now takes

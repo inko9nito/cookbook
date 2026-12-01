@@ -6,6 +6,7 @@ import CookbookPage from './pages/CookbookPage';
 import PlanPage from './pages/PlanPage';
 import GroceriesPage from './pages/GroceriesPage';
 import GroceryStoresPage from './pages/GroceryStoresPage';
+import RecipeTypesPage from './pages/RecipeTypesPage';
 import SettingsPage from './pages/SettingsPage';
 import StyleGuidePage from './pages/StyleGuidePage';
 import PrepearImportPage from './pages/PrepearImportPage';
@@ -26,6 +27,7 @@ const routes = [
   { path: '/settings/style-guide/', component: StyleGuidePage },
   { path: '/settings/prepear/', component: PrepearImportPage },
   { path: '/settings/font/', component: FontPage },
+  { path: '/settings/types/', component: RecipeTypesPage },
 ];
 
 export default routes;

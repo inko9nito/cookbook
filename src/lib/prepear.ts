@@ -3,7 +3,7 @@
 // What Prepear's answers look like: docs/PLAN.md §6.
 
 import { formatIngredient, parseLine } from './ingredients';
-import { newId, type Ingredient, type Recipe, type Step } from './recipe';
+import { newId, typeFromTags, type Ingredient, type Recipe, type Step } from './recipe';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -209,7 +209,8 @@ export function prepearRecipe(answer: Json, askedId: string, exp: Pick<PrepearEx
     minutes: prep + cook,
     createdAt: new Date(createdAt).toISOString(),
     photos: [],
-    tags: prepearTags([...(r.tags ?? []), ...metas.flatMap((m) => m.tags ?? [])]).slice(0, 60),
+    // issue #69: a course tag (soup, dessert…) becomes the recipe's type
+    ...typeFromTags(prepearTags([...(r.tags ?? []), ...metas.flatMap((m) => m.tags ?? [])]).slice(0, 60)),
     ingredients: prepearIngredients(r.ingredients).slice(0, 400),
     steps: prepearSteps(r.directions).slice(0, 200),
     notes: notes.join('\n\n').slice(0, 20000),

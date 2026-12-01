@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { NetlifyDB } from '@netlify/database-dev';
 import { getDatabase } from '@netlify/database';
 import { deleteCookbook, DuplicatePrepearCookbook, getCookbook, listCookbooks, saveCookbook } from './cookbooks';
-import { deleteRecipe, saveRecipe } from './recipes';
+import { readFileSync } from 'node:fs';
+import { deleteRecipe, listRecipes, saveRecipe } from './recipes';
 import { emptyRecipe } from '../../src/lib/recipe';
 import type { Cookbook } from '../../src/lib/cookbook';
 
@@ -111,5 +112,32 @@ describe('cookbooks in the database', () => {
     expect(left[0].n).toBe(0);
     const recipes = await db.sql<{ n: number }>`SELECT count(*)::int AS n FROM recipes`;
     expect(recipes[0].n).toBe(3);
+  });
+});
+
+// issue #69: recipes in a cookbook or section named for a type, with no type yet, got that type once
+describe('types from cookbooks', () => {
+  test('a cookbook or section named for a type gives its untyped recipes that type', async () => {
+    const r = (id: string, type?: string) => saveRecipe(db.sql, A, { ...emptyRecipe(), id, title: id, createdAt: '2026-11-30T10:00:00.000Z', ...(type ? { type } : {}) });
+    for (const id of ['t-dress', 't-soup', 't-typed', 't-mains', 't-other', 't-two']) await r(id, id === 't-typed' ? 'dessert' : undefined);
+    await saveCookbook(db, A, { ...book(), id: 'tb1', name: 'Dressings & Sauces', coverRecipeId: null, recipeIds: ['t-dress', 't-typed', 't-two'], sections: [] });
+    await saveCookbook(db, A, {
+      ...book(), id: 'tb2', name: 'Everything', coverRecipeId: null, recipeIds: [],
+      sections: [
+        { id: 'ts1', name: 'Soups', coverRecipeId: null, recipeIds: ['t-soup', 't-two'] },
+        { id: 'ts2', name: 'Mains', coverRecipeId: null, recipeIds: ['t-mains'] },
+        { id: 'ts3', name: 'Weeknight', coverRecipeId: null, recipeIds: ['t-other'] },
+      ],
+    });
+    const sql = readFileSync('netlify/database/migrations/20261201120000_types_from_cookbooks.sql', 'utf8');
+    await (db.pool as unknown as { query: (text: string) => Promise<unknown> }).query(sql);
+    const all = await listRecipes(db.sql, A);
+    const type = (id: string) => all.find((x) => x.id === id)?.type;
+    expect(type('t-dress')).toBe('sauces');
+    expect(type('t-soup')).toBe('soup');
+    expect(type('t-typed')).toBe('dessert'); // already had one
+    expect(type('t-mains')).toBeUndefined(); // "Mains" alone isn't Vegetarian mains
+    expect(type('t-other')).toBeUndefined();
+    expect(type('t-two')).toBe('soup'); // in Soups and in Dressings & Sauces: Soup comes first
   });
 });

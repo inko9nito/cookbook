@@ -17,7 +17,7 @@ import { showInPlanner } from '../data/plannerNav';
 import { busyDays, mealName, MEALS, mediumDate, plan, today, upcomingDaysOf, type Day, type Meal } from '../lib/planner';
 import { pickDay } from '../components/ui/pickDay';
 import { colorOf, placesOfRecipe } from '../lib/cookbook';
-import { titleCase, linkedRecipe, newId, usedIn, isBookmark, isVideoLink, type Ingredient } from '../lib/recipe';
+import { titleCase, linkedRecipe, newId, usedIn, isBookmark, isVideoLink, typeOf, type Ingredient } from '../lib/recipe';
 import { friendly } from '../lib/ingredients';
 import { footerText, type UnitPicks } from '../components/ui/ingredientLine';
 import { ConvertibleAmount, toggleTarget, withPick, type ConvertTarget } from '../components/UnitChoices';
@@ -25,6 +25,7 @@ import UnitSheet from '../components/UnitSheet';
 import { formatMinutes } from '../components/ui/RecipeCard';
 import { navIcon, inlineIcon } from '../components/ui/icons';
 import { hideTabbar } from '../components/ui/tabbar';
+import { typeIcon } from '../components/ui/typeIcons';
 import { useCook } from '../data/cook';
 import { say, tell } from '../components/ui/toast';
 
@@ -99,7 +100,7 @@ const siteOf = (url: string) => {
  * The tab bar is hidden here.
  */
 export default function RecipePage({ f7route, f7router }: Props) {
-  const { recipes, deleteRecipe, setFilter } = useStore();
+  const { recipes, deleteRecipe, settings, changeSettings } = useStore();
   const { cookbooks } = useCookbooks();
   const { planned, savePlanned } = usePlanner();
   const recipe = recipes.find((r) => r.id === f7route?.params.id);
@@ -164,12 +165,14 @@ export default function RecipePage({ f7route, f7router }: Props) {
     if (f7router?.view.el.id === 'view-plan') f7router.back(f7router.history[0], { force: true });
     else f7.tab.show('#view-plan');
   };
-  // a label opens Recipes showing just that label (R2's filter): back to the list in the Recipes tab, or over to it
-  const showLabel = (tag: string) => {
-    setFilter([tag]);
+  // a label (or its type, #69) opens Recipes showing just that: back to the list in the Recipes tab, or over to it
+  const showRecipes = (filter: { filterTags: string[]; filterType: string | null }) => {
+    changeSettings(filter);
     if (f7router?.view.el.id === 'view-recipes') f7router.back(f7router.history[0], { force: true });
     else f7.tab.show('#view-recipes');
   };
+  const showLabel = (tag: string) => showRecipes({ filterTags: [tag], filterType: null });
+  const recipeType = typeOf(recipe, settings.recipeTypes);
   const scaled = Math.abs(factor - 1) > 0.001;
   const servingsLabel = `${friendly(recipe.servings * factor)} servings`;
   let stepNo = 0;
@@ -333,6 +336,23 @@ export default function RecipePage({ f7route, f7router }: Props) {
         {/* issue #41: where it belongs, as chips that open it. Labels open Recipes filtered by that label; each cookbook
             (or section) it's in is a chip in the cookbook's colour; the days it's planned for (#62) open the Planner there.
             Meal plans (#26) will follow, with a clipboard icon. */}
+        {/* issue #69: its type, a chip that opens Recipes showing that type */}
+        {recipeType && (
+          <>
+            <div className="ck-sec">
+              <h2>Type</h2>
+            </div>
+            <div className="ck-chips ck-belongs">
+              <Link noLinkClass className="chip ck-chip ck-type-chip" onClick={() => showRecipes({ filterTags: [], filterType: recipeType.id })}>
+                {(() => {
+                  const Icon = typeIcon(recipeType);
+                  return <Icon {...inlineIcon} aria-hidden="true" />;
+                })()}
+                <span className="chip-label">{recipeType.name}</span>
+              </Link>
+            </div>
+          </>
+        )}
         {recipe.tags.length > 0 && (
           <>
             <div className="ck-sec">

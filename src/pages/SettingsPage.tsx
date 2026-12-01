@@ -81,6 +81,8 @@ export default function SettingsPage() {
           (the Style Guide). The grocery stores live on the Groceries tab now (issue #129) */}
       <List strongIos insetIos dividersIos className="ck-settings-places">
         {admin && <ListItem link="/settings/prepear/" title="Import" />}
+        {/* issue #69: the recipe types (Soup, Dessert…), the user's own list */}
+        <ListItem link="/settings/types/" title="Recipe Types" />
         <ListItem link="/settings/style-guide/" title="Appearance" />
       </List>
       {/* issue #169: a push when a cook mode timer is up, and the count of recipes cooking on the app icon. Only where

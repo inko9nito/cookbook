@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Recipe, Settings, emptyRecipe, linkedRecipe, recipeNamed, sortRecipes, usedIn, type Ingredient } from './recipe';
+import { DEFAULT_TYPES, Recipe, Settings, emptyRecipe, linkedRecipe, recipeNamed, sortRecipes, typeFromTags, typeOf, usedIn, type Ingredient } from './recipe';
 
 const recipe = (id: string, title: string, ingredients: Ingredient[] = []): Recipe => ({ ...emptyRecipe(), id, title, ingredients });
 const line = (name: string, recipeId?: string): Ingredient => ({ id: name, amount: '1', unit: '', name, note: '', ...(recipeId ? { recipeId } : {}) });
@@ -55,5 +55,30 @@ describe('sorting (R1, and in a cookbook #95)', () => {
     expect(Settings.parse({}).cookbookSorts).toEqual({});
     expect(Settings.parse({ cookbookSorts: { b1: 'az' } }).cookbookSorts.b1).toBe('az');
     expect(() => Settings.parse({ cookbookSorts: { b1: 'sideways' } })).toThrow();
+  });
+});
+
+describe('recipe types (issue #69)', () => {
+  test('a course tag becomes the type, the first in order, and leaves the tags', () => {
+    expect(typeFromTags(['dinner', 'Soups', 'quick'])).toEqual({ type: 'soup', tags: ['dinner', 'quick'] });
+    expect(typeFromTags(['dessert', 'appetizer', 'snack'])).toEqual({ type: 'snacks', tags: ['dessert'] });
+    expect(typeFromTags(['breakfast', 'vegan'])).toEqual({ tags: ['breakfast', 'vegan'] });
+  });
+
+  test('a type is found in the list; a deleted one is none', () => {
+    expect(typeOf({ type: 'soup' }, DEFAULT_TYPES)?.name).toBe('Soup');
+    expect(typeOf({ type: 'gone' }, DEFAULT_TYPES)).toBeUndefined();
+    expect(typeOf({}, DEFAULT_TYPES)).toBeUndefined();
+  });
+
+  test('settings start with the user\'s types, filtering any tag', () => {
+    const s = Settings.parse({});
+    expect(s.recipeTypes.map((t) => t.name)).toEqual([
+      'Meat and poultry', 'Seafood', 'Vegetarian mains', 'Soup', 'Salad', 'Sides', 'Snacks and bites', 'Sauces and dressings', 'Bread', 'Dessert', 'Drinks',
+    ]);
+    expect(s.filterMode).toBe('any');
+    expect(s.filterType).toBeNull();
+    // a copy each time, so changing one never changes the defaults
+    expect(Settings.parse({}).recipeTypes).not.toBe(s.recipeTypes);
   });
 });

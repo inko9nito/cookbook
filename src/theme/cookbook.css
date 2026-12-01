@@ -596,6 +596,29 @@ html.ios .searchbar {
   --f7-toolbar-height: calc(var(--ck-sheet-inset) + 24px + 8px);
 }
 
+/* ── Type sheet (issue #69, from the user's banking app's More sheet): the types as soft tiles, three to a row, each
+   its icon over its name; the picked one ringed in Tomato. Room at the bottom for the home indicator. ── */
+.ck-type-tiles {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start;
+  padding: 4px var(--ck-sheet-inset) calc(var(--ck-sheet-inset) + var(--f7-safe-area-bottom));
+}
+.link.ck-type-tile, .ck-type-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-height: 72px;
+  padding: 12px 6px; border-radius: 14px; background-color: var(--ck-soft); color: var(--ck-fg); text-align: center;
+  box-shadow: inset 0 0 0 2px transparent;
+}
+.ck-type-tile .ck-icon { color: var(--ck-fg2); }
+.ck-type-tile-name { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.ck-type-tile-count { font-size: 11px; color: var(--ck-fg2); } /* --ck-muted is too faint on the soft tile */
+/* the sheet's grabber, like cook mode's card: it swipes down to close. It sits in the header's top margin (Framework7
+   pins the header to the sheet's top), so the title stays 24px from the edge (#55) */
+.sheet-modal.ck-type-sheet .ck-sheet-grabber {
+  width: 36px; height: 5px; margin: 6px auto 0; border-radius: 9999px; background-color: var(--ck-strong);
+}
+
+.ck-type-tile.ck-type-tile-on { box-shadow: inset 0 0 0 2px var(--ck-accent); background-color: var(--ck-surface); }
+.ck-type-tile.ck-type-tile-on .ck-icon { color: var(--ck-accent-ink); }
+
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */
 .stepper.ck-stepper { gap: 10px; }
 .stepper.ck-stepper .stepper-button-minus,
@@ -627,6 +650,13 @@ html.ios .searchbar {
 /* ── Filter chips: active state ── */
 .chip.ck-chip { border: 1px solid var(--ck-strong); }
 .chip.ck-chip.ck-chip-on { background: var(--ck-fg); border-color: var(--ck-fg); color: var(--ck-surface); }
+/* issue #69: Recipes' filter buttons (Type ▾, Tags ▾, like GitHub's issue filters): a chip with a chevron after its words,
+   filled dark when a filter is on; the chevron muted until then */
+.chip.ck-chip.ck-filter-button { gap: 4px; padding-right: 10px; color: var(--ck-fg); }
+.chip.ck-chip.ck-filter-button.ck-chip-on > .ck-icon:first-child { margin-right: 2px; } /* the picked type's icon */
+.chip.ck-chip.ck-filter-button.ck-chip-on { color: var(--ck-surface); }
+.chip.ck-chip.ck-filter-button .ck-icon { color: var(--ck-fg2); }
+.chip.ck-chip.ck-filter-button.ck-chip-on .ck-icon { color: inherit; }
 .ck-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* filter chips on the Recipes screen: one line that scrolls sideways (native overflow scrolling, no custom gesture) */
 .block.ck-chips.ck-chips-scroll { margin-top: 12px; margin-left: 0; margin-right: 0; }
@@ -654,9 +684,12 @@ html.ios .subnavbar.ck-docked-bar .subnavbar-inner { flex-direction: column; ali
 .page.ck-groceries { --f7-subnavbar-height: calc(4px + 44px + 12px); }
 html.ios .subnavbar.ck-search-bar .searchbar { flex: none; width: auto; margin: 4px 16px 0; }
 .subnavbar.ck-search-bar .ck-chips-scroll { flex: none; margin-top: 12px; padding: 0 16px; }
-/* the count line starts the scrolling content, a little under the hairline */
+/* the count line starts the scrolling content, close under the bar and close over what it counts (the user found
+   Framework7's 35px block margins around it too airy): 12px under it everywhere, and what follows starts right there */
+.block.ck-count { margin-top: 12px; margin-bottom: 12px; }
 .page.ck-recipes-page .block.ck-count,
-.page.ck-cookbook-page .block.ck-count { margin-top: 16px; }
+.page.ck-cookbook-page .block.ck-count { margin-top: 4px; }
+.block.ck-count + .block { margin-top: 0; }
 
 /* ── Photos ── */
 .ck-photo { background-color: var(--ck-soft); background-size: cover; background-position: center; }
@@ -855,6 +888,20 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 /* where a recipe belongs (issue #41): label chips as on Recipes; a cookbook chip is the cookbook's soft colour with a book */
 .ck-chips.ck-belongs .chip { height: 34px; }
 .chip.ck-chip.ck-book-chip { border: 0; color: var(--ck-fg); gap: 6px; }
+/* issue #69: a recipe's type, with its icon as on its tile */
+.chip.ck-chip.ck-type-chip { gap: 6px; color: var(--ck-fg); }
+.chip.ck-chip.ck-type-chip .ck-icon { color: var(--ck-fg2); }
+/* Filter by Tag (#69): Any tag | All tags and, at the right, how many are selected and Clear, on one row; close under
+   the search field and over the list (the user found the gaps too big) */
+.block.ck-tags-match { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; }
+.block.ck-tags-match .segmented { flex: none; width: auto; }
+.block.ck-tags-match .segmented .button { padding: 0 14px; }
+.ck-tags-picked { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ck-fg2); white-space: nowrap; }
+.ck-tags-picked .link { font-weight: 600; }
+.ck-tags-picked.ck-hidden { visibility: hidden; } /* keeps its space: nothing moves as tags are selected */
+.popup.ck-tags-popup .list.ck-tags-list { margin-top: 0; }
+/* the editor's Type row: the type's icon before its name */
+.ck-type-after { display: inline-flex; align-items: center; gap: 6px; }
 .chip.ck-chip.ck-book-chip .ck-icon { color: var(--ck-fg2); }
 .ck-source { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ck-fg2); overflow-wrap: anywhere; }
 .link.ck-source-link { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--ck-accent-ink); }
@@ -1081,6 +1128,8 @@ html.ios .toolbar.ck-cta .toolbar-inner {
 }
 .list.ck-fields .item-inner { padding-right: 16px; }
 .sheet-modal .list.ck-fields .item-inner { padding-right: var(--ck-sheet-inset); }
+/* a row that opens something (the editor's Type row) keeps room for its chevron after the value */
+.list.ck-fields .item-link .item-inner { padding-right: calc(16px + var(--f7-list-chevron-icon-area)); }
 /* a white card of rows on the white sheet shows no edge, so its rows' text starts on the sheet's 24px line (What I have) */
 .sheet-modal .list.ck-pick-list { --f7-list-item-padding-horizontal: 0px; }
 /* the clear (×) button sits inside the field's rounded end, not on its edge */

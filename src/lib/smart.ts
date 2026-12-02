@@ -15,7 +15,7 @@ const words = z.string().max(120).default('');
  * A rule that can take some choices in and leave others out (the user: "it can have these words but not these"): the
  * ones in (any of them), the ones out (none of them).
  */
-export const Smart = z.object({
+const SmartShape = z.object({
   /** a recipe goes in when it matches all the rules set (the default), or any of them */
   match: z.enum(['all', 'any']).default('all'),
   /** recipes of any of these types (ids), and none of `typesNot` */
@@ -40,7 +40,46 @@ export const Smart = z.object({
   /** the type this cookbook was made for (step 4: "Soup" holds the soups), while its rules are still just that */
   forType: id.optional(),
 });
-export type Smart = z.infer<typeof Smart>;
+
+/**
+ * Rules kept by the earlier shapes of this screen (only deploy previews have them; it changed twice before it shipped):
+ * a list of rules ({ field, test, value }) with the type made for in `type`, or one type in `type` (with `typeNot`),
+ * tags left out with `tagMode: 'none'`, and a source in `source`. Read as the rules they meant.
+ */
+function fromEarlier(v: unknown): unknown {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const o: Record<string, unknown> = { ...(v as Record<string, unknown>) };
+  if (Array.isArray(o.rules)) {
+    const rules = o.rules as { field?: string; test?: string; value?: string }[];
+    const values = (field: string, test: string) => rules.filter((r) => r.field === field && r.test === test && r.value).map((r) => String(r.value));
+    o.types = values('type', 'is');
+    o.typesNot = values('type', 'isNot');
+    o.tags = values('tag', 'is');
+    o.tagsNot = values('tag', 'isNot');
+    o.name = values('name', 'contains').join(' ');
+    o.nameNot = values('name', 'notContains').join(' ');
+    if (typeof o.type === 'string') o.forType = o.type;
+    delete o.rules;
+    delete o.type;
+  } else if (typeof o.type === 'string' || o.type === null) {
+    if (o.type) o[o.typeNot ? 'typesNot' : 'types'] = [o.type];
+    delete o.type;
+    delete o.typeNot;
+  }
+  if (o.tagMode === 'none') {
+    o.tagsNot = o.tags;
+    o.tags = [];
+    o.tagMode = 'any';
+  }
+  if (typeof o.source === 'string') {
+    if (o.source.trim()) o.sources = [o.source.trim()];
+    delete o.source;
+  }
+  return o;
+}
+
+export const Smart = z.preprocess(fromEarlier, SmartShape);
+export type Smart = z.infer<typeof SmartShape>;
 
 export const emptySmart = (): Smart => Smart.parse({});
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { DEFAULT_TYPES, emptyRecipe, type Recipe } from './recipe';
-import { emptySmart, filterCount, hasFilters, onlyType, ROW_TEXT, smartRecipes, smartText, typeNamed, typeSmart, type Smart } from './smart';
+import { Smart, emptySmart, filterCount, hasFilters, onlyType, ROW_TEXT, smartRecipes, smartText, typeNamed, typeSmart } from './smart';
 import { asKept, withSmartRecipes, type Cookbook } from './cookbook';
 
 const r = (id: string, over: Partial<Recipe> = {}): Recipe => ({ ...emptyRecipe(), id, title: id, createdAt: `2026-11-0${id.length}T10:00:00.000Z`, ...over });
@@ -60,6 +60,13 @@ describe('smart cookbooks (issue #69)', () => {
     expect(smartText(s({ types: ['soup'], tags: ['quick', 'weeknight'], maxMinutes: 30, minRating: 4 }), DEFAULT_TYPES)).toBe('Soup · Tagged Quick or Weeknight · 30 min or less · 4+ stars');
     expect(smartText(s({ tagsNot: ['vegan'], nameNot: 'curry', made: 'never', maxMinutes: 90 }), DEFAULT_TYPES)).toBe('Not tagged Vegan · Not named “curry” · 1 hr 30 min or less · Never made');
     expect(smartText(s({ match: 'any', name: 'pie', sources: ['NYT'], made: 1 }), DEFAULT_TYPES)).toBe('Named “pie” or Made at least once or From NYT');
+  });
+
+  test('rules kept by the earlier shapes are read as they meant (deploy previews)', () => {
+    expect(Smart.parse({ match: 'all', rules: [{ id: 'r', field: 'type', test: 'is', value: 'bread' }], type: 'bread' })).toMatchObject({ types: ['bread'], forType: 'bread' });
+    expect(Smart.parse({ type: 'bread', forType: 'bread' })).toMatchObject({ types: ['bread'], forType: 'bread' });
+    expect(Smart.parse({ type: 'dessert', typeNot: true, tags: ['quick'], tagMode: 'none', source: 'NYT' })).toMatchObject({ typesNot: ['dessert'], tagsNot: ['quick'], tags: [], sources: ['NYT'] });
+    expect(Smart.parse(typeSmart('soup'))).toEqual(typeSmart('soup'));
   });
 
   test('a type’s own cookbook', () => {

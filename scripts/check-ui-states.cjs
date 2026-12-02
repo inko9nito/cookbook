@@ -2902,7 +2902,7 @@ async function swipeLeft(ctx, page, locator) {
     await choose('Never');
     await backToFilters();
     await openFilter('Name');
-    await page.locator(`${FPAGE} input`).fill('a'); await page.waitForTimeout(300);
+    await page.locator(`${FPAGE} input`).first().fill('a'); await page.waitForTimeout(300);
     await backToFilters();
     if (!(await filterRows()).includes('Name:“a”')) throw new Error(`the Name row reads ${(await filterRows()).join(', ')}`);
     await page.screenshot({ path: path.join(OUT, '69e-new-smart-cookbook-filters.png') });

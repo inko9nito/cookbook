@@ -10,6 +10,7 @@
   --ck-fg: #262628;
   --ck-fg2: #55555a;
   --ck-muted: #6e6e73;
+  --ck-placeholder: #8e8e93; /* the hint in an empty field (iOS's grey): lighter than any text, the user's call (Dec 2026) */
   --ck-photo-dark: #000000; /* behind a photo being cropped */
   --ck-on-dark-button: rgba(255, 255, 255, 0.16); /* a button on --ck-photo-dark, with white text (the cropper's Rotate, #59) */
   --ck-crop-edge: rgba(255, 255, 255, 0.9); /* the edge of the crop square, over the photo (#51) */
@@ -241,7 +242,7 @@ html.ios {
   --f7-searchbar-input-bg-color: var(--ck-surface);
   --f7-searchbar-input-border-radius: 9999px;
   --f7-searchbar-input-text-color: var(--ck-fg);
-  --f7-searchbar-placeholder-color: var(--ck-muted);
+  --f7-searchbar-placeholder-color: var(--ck-placeholder);
 
   /* filter chips (Starbucks) */
   --f7-chip-bg-color: var(--ck-surface);
@@ -285,7 +286,7 @@ html.ios {
   --f7-input-outline-focused-border-color: var(--ck-fg);
   --f7-input-outline-invalid-border-color: var(--ck-error);
   --f7-input-text-color: var(--ck-fg);
-  --f7-input-placeholder-color: var(--ck-muted);
+  --f7-input-placeholder-color: var(--ck-placeholder);
   --f7-input-error-text-color: var(--ck-error);
   --f7-input-info-text-color: var(--ck-fg2); /* hints under fields: muted grey was 3.3:1 */
   --f7-label-text-color: var(--ck-fg2);
@@ -759,9 +760,10 @@ html.ios .segmented-strong .button.button-active.active-state {
 /* ── Recipes list (Headspace): soft grey search and chips, rounded thumbnails, thin row lines ── */
 html.ios {
   --f7-searchbar-input-bg-color: var(--ck-soft);
-  /* placeholders sit on soft grey fills: the darker secondary grey keeps them readable (muted would be 4.3:1) */
-  --f7-searchbar-placeholder-color: var(--ck-fg2);
-  --f7-input-placeholder-color: var(--ck-fg2);
+  /* placeholders: the light hint grey everywhere, in white fields and on soft grey fills alike (the user found the
+     darker greys too dark, Dec 2026) */
+  --f7-searchbar-placeholder-color: var(--ck-placeholder);
+  --f7-input-placeholder-color: var(--ck-placeholder);
   --f7-searchbar-input-border-radius: 20px;
   --f7-chip-bg-color: var(--ck-soft);
   --f7-chip-padding-horizontal: 15px;
@@ -778,7 +780,7 @@ html.ios {
 .ck-tag-sizer { display: inline-grid; max-width: 60vw; }
 .ck-tag-sizer::after { content: attr(data-value) ' '; grid-area: 1 / 1; visibility: hidden; white-space: pre; overflow: hidden; font-size: var(--f7-chip-font-size); font-weight: 600; }
 .ck-tag-add input { grid-area: 1 / 1; width: 0; min-width: 100%; padding: 0; border: 0; background: transparent; font: inherit; font-size: var(--f7-chip-font-size); font-weight: 600; color: var(--ck-fg); }
-.ck-tag-add input::placeholder { color: var(--ck-fg2); }
+.ck-tag-add input::placeholder { color: var(--ck-placeholder); }
 .ck-tag-add input:focus { outline: none; }
 .ck-tag-add:focus-within { box-shadow: inset 0 0 0 1.5px var(--ck-accent); }
 
@@ -901,8 +903,9 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 /* a word and what's after it (a sparkle) stay on one line */
 .ck-nowrap { white-space: nowrap; }
 .ck-smart-mark { vertical-align: -1px; margin-left: 5px; color: var(--ck-accent-ink); }
-/* on its page, a button right after the name (36px to tap, the sparkle drawn at 22px) that explains it */
-.link.ck-smart-about { display: inline-flex; vertical-align: -6px; width: 36px; height: 36px; justify-content: center; align-items: center; margin-left: 4px; color: var(--ck-accent-ink); }
+/* on its page, a button right after the name (36px to tap, the sparkle drawn at 22px) that explains it; raised so the
+   sparkle sits up by the tops of the letters, not on the line (the user: too low) */
+.link.ck-smart-about { display: inline-flex; vertical-align: 2px; width: 36px; height: 36px; justify-content: center; align-items: center; margin-left: 4px; color: var(--ck-accent-ink); }
 /* a hand-made cookbook named for a type offers to become smart: a card with its question and two buttons under it */
 .block.ck-make-smart { margin: 12px 0; }
 .ck-sec-empty.ck-make-smart-card { flex-direction: column; align-items: stretch; gap: 12px; }
@@ -920,8 +923,8 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 .list.ck-choices .ck-choice-space { display: inline-block; width: 18px; }
 .list.ck-choices .ck-choice-media .ck-icon { color: var(--ck-fg2); }
 .list.ck-choices .item-after { color: var(--ck-fg2); }
-/* Any in a rule page's bar: Tomato ink, as Show all on the type sheet, with room around its words */
-html.ios .navbar .right .link.ck-smart-any { gap: 4px; padding: 0 16px; color: var(--ck-accent-ink); }
+/* Any in a rule page's bar: Tomato ink text with no pill, as Show all on the type sheet, with room around its words */
+html.ios .navbar .right .link.ck-smart-any { gap: 4px; padding: 0 16px; background-color: transparent; color: var(--ck-accent-ink); }
 .list.ck-choices .ck-choice-out { color: var(--ck-error); }
 /* "Match" before a switch (Match All rules / Any rule, Match Any / All tags) */
 .ck-smart-match-label { font-size: 15px; color: var(--ck-fg2); }
@@ -1242,7 +1245,7 @@ html.ios .toolbar.ck-cta .toolbar-inner {
 .list.ck-edit-list li:has(+ li.ck-group-row) .item-inner::after { display: none; }
 /* group name typed right in the row: looks like the bold title until tapped */
 .ck-group-input { width: 100%; padding: 0; border: 0; background: transparent; font: inherit; color: var(--ck-fg); }
-.ck-group-input::placeholder { color: var(--ck-fg2); font-weight: 600; }
+.ck-group-input::placeholder { color: var(--ck-placeholder); font-weight: 600; }
 .ck-group-input:focus { outline: none; box-shadow: inset 0 -1.5px 0 var(--ck-accent); }
 .list.ck-edit-list .ck-group-row .item-inner { cursor: text; }
 /* issue #71: a step is typed right in its row. It reads as plain text until tapped (no box; Framework7 grows it a
@@ -1261,7 +1264,7 @@ html.ios .toolbar.ck-cta .toolbar-inner {
   resize: none;
   overflow: hidden;
 }
-.list.ck-edit-list textarea.ck-step-input::placeholder { color: var(--ck-fg2); }
+.list.ck-edit-list textarea.ck-step-input::placeholder { color: var(--ck-placeholder); }
 .list.ck-edit-list textarea.ck-step-input:focus { outline: none; box-shadow: inset 0 -1.5px 0 var(--ck-accent); }
 .list.ck-edit-list .ck-step-row .item-inner { cursor: text; }
 /* the title fills the row (a textarea is otherwise only 20 characters wide) */

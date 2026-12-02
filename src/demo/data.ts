@@ -1,5 +1,6 @@
 // Sample recipes: the demo backend (local checks) starts with these, and the first database migration seeds them.
 
+import { typeSmart } from '../lib/smart';
 import type { Ingredient, Recipe, Step } from '../lib/recipe';
 import { addDays, type Day, type Planned } from '../lib/planner';
 import type { Cookbook } from '../lib/cookbook';
@@ -237,7 +238,7 @@ export const sampleRecipes: Recipe[] = [
   },
 ];
 
-/** The demo backend's cookbooks (issue #25): one with sections, one without, one empty. */
+/** The demo backend's cookbooks (issue #25): one with sections, one without, one empty, one smart (#69). */
 export const demoCookbooks = (): Cookbook[] => [
   {
     id: 'k3',
@@ -253,6 +254,16 @@ export const demoCookbooks = (): Cookbook[] => [
   },
   { id: 'k4', name: 'Grilling', coverRecipeId: null, recipeIds: ['2', '5'], sections: [], createdAt: '2026-11-02T10:00:00.000Z' },
   { id: 'k2', name: 'Dressings and sauces', coverRecipeId: null, recipeIds: [], sections: [], createdAt: '2026-11-03T10:00:00.000Z' },
+  // issue #69: a type's smart cookbook, as the app makes them
+  {
+    id: 'k5',
+    name: 'Meat and poultry',
+    coverRecipeId: null,
+    recipeIds: [],
+    sections: [],
+    smart: typeSmart('meat'),
+    createdAt: '2026-12-01T10:00:00.000Z',
+  },
 ];
 
 /**

@@ -3,7 +3,7 @@ import {
   Page, Navbar, NavRight, Subnavbar, Link, Searchbar, Block, BlockFooter, Button,
   f7,
 } from 'framework7-react';
-import { ArrowUpDown, Ellipsis, Plus, ListOrdered, FolderPlus, Pencil, ImageIcon, Trash2 } from 'lucide-react';
+import { ArrowUpDown, Ellipsis, Plus, ListOrdered, FolderPlus, Pencil, ImageIcon, Trash2, Sparkles, ListFilter } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import { navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
@@ -13,17 +13,19 @@ import RecipeCard from '../components/ui/RecipeCard';
 import { CountSkeleton, RecipeGridSkeleton } from '../components/ui/Skeletons';
 import RecipePickerPopup from '../components/RecipePickerPopup';
 import EditCoverPopup from '../components/EditCoverPopup';
-import { CookbookPlates } from '../components/ui/CookbookTile';
+import { CookbookPlates, WithLastWord } from '../components/ui/CookbookTile';
 import OrganizePopup from '../components/OrganizePopup';
+import SmartCookbookPopup from '../components/SmartCookbookPopup';
+import { typeNamed, smartText, typeSmart } from '../lib/smart';
 import { useCookbooks, useStore } from '../data/store';
 import { changeNote, colorOf, platePhotos, cookbookRecipeIds, coversOf, existing, recipeIdsOf, uncategorizedIds, withRecipeIds, type BookColor, type Cookbook } from '../lib/cookbook';
-import { CookbookSort, newId, SORT_LABELS, sortRecipes, type Recipe } from '../lib/recipe';
+import { CookbookSort, newId, SORT_LABELS, sortRecipes, typeOf, type Recipe } from '../lib/recipe';
 import { searchByTitle, searchWords } from '../lib/search';
 import CookingFab from '../components/CookingFab';
 
 type Props = {
   f7route?: { params: Record<string, string> };
-  f7router?: { back: () => void; navigate: (url: string) => void };
+  f7router?: { back: () => void; navigate: (url: string, options?: { reloadCurrent?: boolean }) => void };
 };
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -43,7 +45,7 @@ const aToZ = (a: Recipe, b: Recipe) => a.title.localeCompare(b.title, undefined,
  * on the cookbook's plates and its card's soft colour, issue #80) and Delete.
  */
 export default function CookbookPage({ f7route, f7router }: Props) {
-  const { recipes, cookbookSort, setCookbookSort } = useStore();
+  const { recipes, cookbookSort, setCookbookSort, settings, changeSettings, saveRecipe } = useStore();
   const { cookbooks, loading, saveCookbook, deleteCookbook } = useCookbooks();
   const [query, setQuery] = useState('');
   // issue #90 (the cookbook's header), set by its scroll listener below: `docked` once the header's search bar has
@@ -59,6 +61,8 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   const [adding, setAdding] = useState(false);
   const [choosingCover, setChoosingCover] = useState(false);
   const [organizing, setOrganizing] = useState(false);
+  const [editingFilters, setEditingFilters] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
 
   const book = cookbooks.find((c) => c.id === f7route?.params.id);
   const sectionId = f7route?.params.sectionId ?? null;
@@ -144,12 +148,16 @@ export default function CookbookPage({ f7route, f7router }: Props) {
       </Page>
     );
   }
+  // issue #69: a smart cookbook fills itself from its rules: no adding, sections or Organize, and no manual order
+  const smart = book.smart;
+  const types = settings.recipeTypes;
   // something for Organize to order: recipes, or sections to move
-  const canOrganize = cookbookRecipeIds(book).some((id) => byId.has(id)) || book.sections.length > 1;
+  const canOrganize = !smart && (cookbookRecipeIds(book).some((id) => byId.has(id)) || book.sections.length > 1);
 
   const save = (c: Cookbook) => saveCookbook(c);
   // issue #95: the cookbook's sort, for every shelf, section and search in it (Manual: the order Organize sets)
-  const sort = cookbookSort(book.id);
+  // a smart cookbook's own order is newest first, so Manual isn't offered and it reads as Newest first
+  const sort = smart && cookbookSort(book.id) === 'manual' ? 'newest' : cookbookSort(book.id);
   const sorted = (ids: string[]) => sortRecipes(existing(ids, byId), sort);
   // what this page holds: the cookbook's Uncategorized recipes, or the section's
   const placeIds = recipeIdsOf(book, placeId);
@@ -157,7 +165,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   // the search covers everything shown from here: a cookbook's sections too
   const searchable = section ? here : sorted(cookbookRecipeIds(book));
   // the count says how they're sorted, as on Recipes, once it isn't the cookbook's own order
-  const sortNote = sort === 'manual' ? '' : ` · ${SORT_LABELS[sort]}`;
+  const sortNote = sort === 'manual' || (smart && cookbookSort(book.id) === 'manual') ? '' : ` · ${SORT_LABELS[sort]}`;
   const words = searchWords(query);
   const found = searchByTitle(searchable, words);
   const name = section ? section.name : book.name;
@@ -215,6 +223,44 @@ export default function CookbookPage({ f7route, f7router }: Props) {
     }
   };
 
+  // issue #69, step 4: a hand-made cookbook named for a type ("Soups") offers, once, to become that type's smart cookbook
+  const namedFor = !smart && !section ? typeNamed(book.name, types) : undefined;
+  const typeBook = namedFor ? cookbooks.find((c) => c.smart?.forType === namedFor.id && c.id !== book.id) : undefined;
+  const offerSmart = !!namedFor && !settings.keptCookbooks.includes(book.id);
+  const keepAsIs = () => changeSettings({ keptCookbooks: [...settings.keptCookbooks.filter((id) => cookbooks.some((c) => c.id === id)), book.id] });
+  const makeSmart = () => {
+    if (!namedFor) return;
+    const inIt = existing(cookbookRecipeIds(book), byId);
+    const untyped = inIt.filter((r) => !typeOf(r, types));
+    const others = inIt.filter((r) => typeOf(r, types) && typeOf(r, types)!.id !== namedFor.id).length;
+    const typed = untyped.length ? `Its ${count(untyped.length, 'recipe')} without a type become ${namedFor.name}. ` : '';
+    const leaving = others ? `${count(others, 'recipe')} with another type won’t be in it. ` : '';
+    const giveType = () => untyped.forEach((r) => saveRecipe({ ...r, type: namedFor.id }));
+    if (typeBook) {
+      f7.dialog.confirm(
+        `${typed}${leaving}“${book.name}” is then deleted${book.sections.length ? ', with its sections' : ''}; its recipes stay in Recipes.`,
+        `Move to “${typeBook.name}”?`,
+        () => {
+          giveType();
+          deleteCookbook(book.id);
+          f7router?.navigate(`/cookbook/${typeBook.id}/`, { reloadCurrent: true });
+          say(`Deleted “${book.name}”`);
+        },
+      );
+    } else {
+      f7.dialog.confirm(
+        `It fills itself with every ${namedFor.name} recipe. ${typed}${leaving}${book.sections.length ? 'Its sections go. ' : ''}`.trim(),
+        'Make It Smart?',
+        () => {
+          giveType();
+          save({ ...book, recipeIds: [], sections: [], smart: typeSmart(namedFor.id) });
+          if (!settings.typeCookbooks.includes(namedFor.id)) changeSettings({ typeCookbooks: [...settings.typeCookbooks, namedFor.id] });
+          say(`“${book.name}” is smart now`);
+        },
+      );
+    }
+  };
+
   // Edit Cover (issue #80): the cookbook's plates (middle first, '' for one filled in automatically) and its colour
   const saveCover = ({ coverRecipeIds, color }: { coverRecipeIds: string[]; color: BookColor }) => {
     setChoosingCover(false);
@@ -258,9 +304,11 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         className={hero ? `ck-hero-bar${docked ? ' ck-hero-docked' : ''}${titled ? ' ck-hero-titled' : ''}${solid ? ' ck-hero-solid' : ''}` : undefined}
       >
         <NavRight>
-          <Link iconOnly onClick={() => setAdding(true)} aria-label="Add recipes" className="ck-nav-primary">
-            <Plus {...navIcon} />
-          </Link>
+          {!smart && (
+            <Link iconOnly onClick={() => setAdding(true)} aria-label="Add recipes" className="ck-nav-primary">
+              <Plus {...navIcon} />
+            </Link>
+          )}
           {/* issue #95: sorting, as on Recipes */}
           <Link iconOnly onClick={() => setSortOpen(true)} aria-label="Sort recipes">
             <ArrowUpDown {...navIcon} />
@@ -283,7 +331,17 @@ export default function CookbookPage({ f7route, f7router }: Props) {
       {hero && (
         <div key="header" className="ck-book-hero" ref={headerRef}>
           <CookbookPlates photos={platePhotos(book, byId)} />
-          <h1 className="ck-book-hero-title">{name}</h1>
+          <h1 className="ck-book-hero-title">
+            <WithLastWord text={name}>
+              {/* issue #69: a smart cookbook's sparkle, right after its name (as Apple marks a smart playlist with an icon,
+                  not a word); tapping it says what it is and what fills it, with Edit Rules */}
+              {smart && (
+                <Link iconOnly className="ck-smart-about" onClick={() => setAboutOpen(true)} aria-label="Smart cookbook: what fills it">
+                  <Sparkles size={22} strokeWidth={2} aria-hidden="true" />
+                </Link>
+              )}
+            </WithLastWord>
+          </h1>
           <p className={`ck-book-hero-meta${titled ? ' ck-book-hero-meta-gone' : ''}`}>
             {count(searchable.length, 'recipe')}
             {book.sections.length > 0 && ` · ${count(book.sections.length, 'section')}`}
@@ -295,6 +353,23 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         <div key="header-search" className={`ck-hero-search${docked ? ' ck-hero-search-handed-over' : ''}`} ref={headerSearchRef} aria-hidden={docked || undefined}>
           {searchbar}
         </div>
+      )}
+
+      {offerSmart && namedFor && (
+        <Block key="make-smart" className="ck-make-smart">
+          <div className="ck-sec-empty ck-make-smart-card">
+            <p>{typeBook ? `Your ${namedFor.name} smart cookbook already gathers these. Move them there?` : `Let it fill itself with every ${namedFor.name} recipe?`}</p>
+            <div className="ck-make-smart-buttons">
+              <Button round small fill className="ck-main" onClick={makeSmart}>
+                <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
+                {typeBook ? 'Move them' : 'Make it smart'}
+              </Button>
+              <Button round small className="ck-soft" onClick={keepAsIs}>
+                {typeBook ? 'Keep both' : 'Keep as it is'}
+              </Button>
+            </div>
+          </div>
+        </Block>
       )}
 
       {/* keys: Page leaves out the blocks that aren't shown and lists the rest by position (see RecipesPage). The
@@ -311,9 +386,9 @@ export default function CookbookPage({ f7route, f7router }: Props) {
 
       {!hasAny && (
         <Block key="empty" className="ck-list-state">
-          <p className="ck-note">{section ? 'No recipes in this section yet.' : 'No recipes in this cookbook yet.'}</p>
-          <Button round fill className="ck-main ck-inline-button" onClick={() => setAdding(true)}>
-            Add recipes
+          <p className="ck-note">{smart ? 'No recipes match its rules yet.' : section ? 'No recipes in this section yet.' : 'No recipes in this cookbook yet.'}</p>
+          <Button round fill className="ck-main ck-inline-button" onClick={() => (smart ? setEditingFilters(true) : setAdding(true))}>
+            {smart ? 'Edit rules' : 'Add recipes'}
           </Button>
         </Block>
       )}
@@ -373,23 +448,31 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         groups={[
           // the user's order and words (#39); Add Recipes is the bar's +
           [
+            !!smart && { label: 'Edit Rules', icon: ListFilter, onClick: () => setEditingFilters(true) },
             !uncategorized && { label: 'Rename', icon: Pencil, onClick: rename },
             !section && { label: 'Edit Cover', icon: ImageIcon, onClick: () => setChoosingCover(true) },
           ],
           [
             canOrganize && { label: 'Organize', icon: ListOrdered, onClick: () => setOrganizing(true) },
-            !section && { label: 'Add Section', icon: FolderPlus, onClick: newSection },
+            !section && !smart && { label: 'Add Section', icon: FolderPlus, onClick: newSection },
           ],
           [!uncategorized && { label: 'Delete', icon: Trash2, danger: true, onClick: remove }],
         ]}
       />
 
       <Menu
+        key="about-menu"
+        opened={aboutOpen}
+        onClosed={() => setAboutOpen(false)}
+        title={smart ? `Smart cookbook. It fills itself with every recipe that matches its rules: ${smartText(smart, types)}.` : undefined}
+        groups={[[{ label: 'Edit Rules', icon: ListFilter, onClick: () => setEditingFilters(true) }]]}
+      />
+      <Menu
         key="sort-menu"
         opened={sortOpen}
         onClosed={() => setSortOpen(false)}
         groups={[
-          CookbookSort.options.map((k) => ({
+          CookbookSort.options.filter((k) => !smart || k !== 'manual').map((k) => ({
             label: k === 'manual' ? 'Manual (as organized)' : SORT_LABELS[k],
             checked: k === sort,
             onClick: () => setCookbookSort(book.id, k),
@@ -413,6 +496,16 @@ export default function CookbookPage({ f7route, f7router }: Props) {
           setAdding(false);
         }}
         onClosed={() => setAdding(false)}
+      />
+      <SmartCookbookPopup
+        key="filters"
+        opened={editingFilters}
+        cookbook={book}
+        onDone={(c) => {
+          save(c);
+          setEditingFilters(false);
+        }}
+        onClosed={() => setEditingFilters(false)}
       />
       <EditCoverPopup key="cover" opened={choosingCover} cookbook={book} byId={byId} onDone={saveCover} onClosed={() => setChoosingCover(false)} />
       <OrganizePopup

@@ -114,6 +114,12 @@ describe('recipe types', () => {
     expect(get('t-two')).toMatchObject({ type: 'snacks', tags: ['dessert'] });
     expect(get('t-none').type).toBeUndefined();
     expect(get('t-none').tags).toEqual(['breakfast', 'vegan']);
+    // the course words left as tags go too (…_smart_cookbooks.sql, decided 2026-12-01); other tags stay
+    const later = readFileSync('netlify/database/migrations/20261202120000_smart_cookbooks.sql', 'utf8');
+    await (db.pool as unknown as { query: (text: string) => Promise<unknown> }).query(later.slice(later.indexOf('UPDATE recipes')));
+    const after = await listRecipes(db.sql, A);
+    expect(after.find((r) => r.id === 't-two')).toMatchObject({ type: 'snacks', tags: [] });
+    expect(after.find((r) => r.id === 't-none')!.tags).toEqual(['breakfast', 'vegan']);
   });
 });
 
@@ -121,7 +127,7 @@ describe('settings', () => {
   test('defaults, then remembered (R1, R2)', async () => {
     const groceries = { groceryStores: [], groceryStore: '', groceryView: 'aisle', groceryAisles: {} };
     // issue #69: several tags match any of them unless "all" is picked; every type; the starting list of types
-    const types = { filterType: null, recipeTypes: DEFAULT_TYPES };
+    const types = { filterType: null, recipeTypes: DEFAULT_TYPES, typeCookbooks: [], keptCookbooks: [] };
     expect(await getSettings(db.sql, A)).toEqual({ sort: 'newest', filterTags: [], filterMode: 'any', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });
     await saveSettings(db.sql, A, { sort: 'az' });
     expect(await saveSettings(db.sql, A, { filterTags: ['quick'], filterMode: 'all' })).toEqual({ sort: 'az', filterTags: ['quick'], filterMode: 'all', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });

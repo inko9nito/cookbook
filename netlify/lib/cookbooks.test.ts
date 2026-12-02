@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { deleteRecipe, listRecipes, saveRecipe } from './recipes';
 import { emptyRecipe } from '../../src/lib/recipe';
 import type { Cookbook } from '../../src/lib/cookbook';
+import { emptySmart } from '../../src/lib/smart';
 
 // the admin's cookbook, the original one (issue #146)
 const A = '';
@@ -103,6 +104,17 @@ describe('cookbooks in the database', () => {
     await expect(saveCookbook(db, A, book({ id: 'p2', name: 'Again', prepearId: 'prep-1', sections: [] }))).rejects.toBeInstanceOf(DuplicatePrepearCookbook);
     // saving it later without the id (the app doesn't change it) keeps it
     expect((await saveCookbook(db, A, book({ id: 'p1', name: 'Renamed', sections: [] }))).prepearId).toBe('prep-1');
+  });
+
+  // issue #69: a smart cookbook keeps its filters and never recipes or sections, whatever the phone sends
+  test('a smart cookbook keeps its filters, no recipes or sections', async () => {
+    const smart = { ...emptySmart(), types: ['soup'], tags: ['quick'], tagMode: 'all' as const, tagsNot: ['vegan'], nameNot: 'curry', maxMinutes: 30, made: 'never' as const };
+    const saved = await saveCookbook(db, A, book({ id: 'sm1', name: 'Soup', smart }));
+    expect(saved).toMatchObject({ id: 'sm1', smart, recipeIds: [], sections: [] });
+    expect((await listCookbooks(db, A)).find((c) => c.id === 'sm1')?.smart).toEqual(smart);
+    // made ordinary again: no filters
+    expect((await saveCookbook(db, A, book({ id: 'sm1', name: 'Soup', sections: [] }))).smart).toBeUndefined();
+    await deleteCookbook(db, A, 'sm1');
   });
 
   test('deleting a cookbook deletes its sections and entries, not the recipes', async () => {

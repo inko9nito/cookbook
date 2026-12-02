@@ -140,11 +140,16 @@ export const TAGS_TO_TYPES: [string[], string][] = [
   [['drink', 'drinks'], 'drinks'],
 ];
 
-/** A recipe's tags as a type and the tags left (the first course tag found becomes the type; its words leave the tags). */
+const COURSE_WORDS = new Set(TAGS_TO_TYPES.flatMap(([words]) => words));
+
+/**
+ * A recipe's tags as a type and the tags left: the first course tag found becomes the type, and every course word leaves
+ * the tags (a second one too, as …_smart_cookbooks.sql did to the recipes already saved).
+ */
 export function typeFromTags(tags: string[]): { type?: string; tags: string[] } {
   const found = TAGS_TO_TYPES.find(([words]) => tags.some((t) => words.includes(t.toLowerCase())));
   if (!found) return { tags };
-  return { type: found[1], tags: tags.filter((t) => !found[0].includes(t.toLowerCase())) };
+  return { type: found[1], tags: tags.filter((t) => !COURSE_WORDS.has(t.toLowerCase())) };
 }
 
 /** A recipe's type, if it has one that's still in the list. */
@@ -164,6 +169,13 @@ export const Settings = z.object({
   filterType: z.string().min(1).max(64).nullable().default(null),
   /** issue #69: the recipe types, in the user's order; edited in Settings → Recipe Types */
   recipeTypes: z.array(RecipeType).max(60).default(() => DEFAULT_TYPES.map((t) => ({ ...t }))),
+  /**
+   * issue #69: the types a smart cookbook has been made for (step 4), each once, as soon as it had a recipe: one the user
+   * deleted isn't made again
+   */
+  typeCookbooks: z.array(z.string().min(1).max(64)).max(200).default([]),
+  /** issue #69: hand-made cookbooks named for a type whose offer to become smart was turned down ("Keep as it is") */
+  keptCookbooks: z.array(z.string().min(1).max(64)).max(1000).default([]),
   /** the Cookbooks tab as collage tiles or as a list (issue #25 redesign), remembered like the sort */
   cookbookView: z.enum(['grid', 'list']).default('grid'),
   /** issue #95: each cookbook's sort (its sections' too), by cookbook id; one not listed is in its manual order */

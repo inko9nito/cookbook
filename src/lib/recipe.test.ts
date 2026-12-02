@@ -61,7 +61,7 @@ describe('sorting (R1, and in a cookbook #95)', () => {
 describe('recipe types (issue #69)', () => {
   test('a course tag becomes the type, the first in order, and leaves the tags', () => {
     expect(typeFromTags(['dinner', 'Soups', 'quick'])).toEqual({ type: 'soup', tags: ['dinner', 'quick'] });
-    expect(typeFromTags(['dessert', 'appetizer', 'snack'])).toEqual({ type: 'snacks', tags: ['dessert'] });
+    expect(typeFromTags(['dessert', 'appetizer', 'snack', 'party'])).toEqual({ type: 'snacks', tags: ['party'] });
     expect(typeFromTags(['breakfast', 'vegan'])).toEqual({ tags: ['breakfast', 'vegan'] });
   });
 

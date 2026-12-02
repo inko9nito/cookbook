@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Page, Navbar, NavTitle, NavRight, Link, Block, Button, List, ListItem, f7 } from 'framework7-react';
-import { BookHeart, LayoutGrid, List as ListIcon, Plus } from 'lucide-react';
+import { BookHeart, BookPlus, LayoutGrid, List as ListIcon, Plus, Sparkles } from 'lucide-react';
+import Menu from '../components/ui/Menu';
+import SmartCookbookPopup, { promptSmartName } from '../components/SmartCookbookPopup';
 import { navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
-import CookbookTile, { CookbookThumb } from '../components/ui/CookbookTile';
+import CookbookTile, { CookbookThumb, SmartMark, WithLastWord } from '../components/ui/CookbookTile';
 import { CookbookGridSkeleton, CookbookListSkeleton, CountSkeleton } from '../components/ui/Skeletons';
 import { useCookbooks, useStore } from '../data/store';
 import { byName, colorOf, cookbookRecipeIds, emptyCookbook, existing, platePhotos, type Cookbook } from '../lib/cookbook';
@@ -14,7 +17,7 @@ type Props = { f7router?: { navigate: (url: string) => void } };
 
 /** Ask for a name and make an empty cookbook (Framework7's prompt dialog). */
 export function promptNewCookbook(onMade: (id: string) => void, save: ReturnType<typeof useCookbooks>['saveCookbook']) {
-  f7.dialog.prompt('Name it after what’s in it, like “Soups” or “Holidays”.', 'New Cookbook', (name: string) => {
+  f7.dialog.prompt('Name it after what’s in it, like “Grilling” or “Holidays”.', 'New Cookbook', (name: string) => {
     if (!name.trim()) return;
     const c = emptyCookbook(name, newId);
     save(c);
@@ -37,7 +40,12 @@ export default function CookbooksPage({ f7router }: Props) {
   const sorted = [...cookbooks].sort(byName);
   // no cookbooks (issue #118): only the title and + stay; the count and the tiles/list switch go until there's one
   const empty = !loading && !loadError && sorted.length === 0;
-  const add = () => promptNewCookbook((id) => f7router?.navigate(`/cookbook/${id}/`), saveCookbook);
+  // issue #69: + offers a cookbook you fill or a smart one that fills itself from filters
+  const [addOpen, setAddOpen] = useState(false);
+  // a new smart cookbook's name, asked first; its filters screen is open while it's set
+  const [smartName, setSmartName] = useState<string | null>(null);
+  const add = () => setAddOpen(true);
+  const addPlain = () => promptNewCookbook((id) => f7router?.navigate(`/cookbook/${id}/`), saveCookbook);
   const about = (c: Cookbook) => {
     const ids = cookbookRecipeIds(c);
     const n = existing(ids, byId).length;
@@ -63,6 +71,30 @@ export default function CookbooksPage({ f7router }: Props) {
           )}
         </NavRight>
       </Navbar>
+      {/* the + menu and the smart cookbook screen come first: Framework7 moves an open menu or popup out of the page, and
+          React then can't put the grid in before it when the cookbooks arrive while it's open (it crashed, slow network) */}
+      <Menu
+        key="add-menu"
+        opened={addOpen}
+        onClosed={() => setAddOpen(false)}
+        groups={[
+          [
+            { label: 'New Cookbook', icon: BookPlus, onClick: addPlain },
+            { label: 'New Smart Cookbook', icon: Sparkles, onClick: () => promptSmartName(setSmartName) },
+          ],
+        ]}
+      />
+      <SmartCookbookPopup
+        key="smart"
+        opened={smartName !== null}
+        name={smartName ?? ''}
+        onDone={(c) => {
+          saveCookbook(c);
+          setSmartName(null);
+          f7router?.navigate(`/cookbook/${c.id}/`);
+        }}
+        onClosed={() => setSmartName(null)}
+      />
 
       {/* keys: Page leaves out the blocks that aren't shown and lists the rest by position (see RecipesPage) */}
       {(loading || sorted.length > 0) && (
@@ -94,7 +126,7 @@ export default function CookbooksPage({ f7router }: Props) {
           <div className="grid grid-cols-2 grid-gap">
             {sorted.map((c) => {
               const { meta, photos } = about(c);
-              return <CookbookTile key={c.id} href={`/cookbook/${c.id}/`} name={c.name} meta={meta} color={colorOf(c)} photos={photos} />;
+              return <CookbookTile key={c.id} href={`/cookbook/${c.id}/`} name={c.name} meta={meta} color={colorOf(c)} photos={photos} smart={!!c.smart} />;
             })}
           </div>
         </Block>
@@ -104,7 +136,10 @@ export default function CookbooksPage({ f7router }: Props) {
           {sorted.map((c) => {
             const { meta, photos } = about(c);
             return (
-              <ListItem key={c.id} link={`/cookbook/${c.id}/`} title={c.name} footer={meta}>
+              <ListItem key={c.id} link={`/cookbook/${c.id}/`} footer={meta}>
+                <span slot="title">
+                  <WithLastWord text={c.name}>{c.smart && <SmartMark smart />}</WithLastWord>
+                </span>
                 <span slot="media">
                   <CookbookThumb color={colorOf(c)} photo={photos[0]} />
                 </span>

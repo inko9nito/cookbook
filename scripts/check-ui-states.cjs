@@ -2833,6 +2833,9 @@ async function swipeLeft(ctx, page, locator) {
     if (choices.map((c) => c.trim()).join('|') !== 'Any|15 min or less|30 min or less|45 min or less|1 hr or less|2 hr or less') throw new Error(`Total time offers ${choices.join(', ')}`);
     if ((await page.locator(`${FPAGE} .ck-choices li .item-after`).count()) !== 6) throw new Error('the choices don’t say how many recipes each matches');
     if ((await picked()).join() !== 'Any') throw new Error(`with nothing picked, the ticked choice is ${await picked()}`);
+    // set apart by a thick band, as between a menu's groups (the user's pick)
+    const band = await page.locator(`${FPAGE} .ck-choices li.ck-choice-any`).evaluate((e) => getComputedStyle(e).borderBottomWidth);
+    if (band !== '8px') throw new Error(`Any's band is ${band}, not 8px`);
     await choose('45 min or less');
     if ((await picked()).join() !== '45 min or less') throw new Error(`picked: ${await picked()}`);
     // Done in the corner goes back with the pick

@@ -144,9 +144,9 @@ const nextOf = (state: InOut): InOut => (state === null ? 'in' : state === 'in' 
  * A choice on a rule's page: its name (an icon before it for a type), how many recipes it matches, ✓ when it's in, ⊘
  * when it's left out. A function, not a component: Framework7's List only lays out its own ListItems as rows.
  */
-function choice({ key, label, count, state, icon: Icon, iconSpace, onClick }: { key: string; label: string; count: number; state: InOut; icon?: ReturnType<typeof typeIcon>; iconSpace?: boolean; onClick: () => void }) {
+function choice({ key, label, count, state, icon: Icon, iconSpace, any, onClick }: { key: string; label: string; count: number; state: InOut; icon?: ReturnType<typeof typeIcon>; iconSpace?: boolean; any?: boolean; onClick: () => void }) {
   return (
-    <ListItem key={key} link="#" noChevron title={label} after={String(count)} className={`ck-choice${state ? ` ck-choice-is-${state}` : ''}`} onClick={onClick}>
+    <ListItem key={key} link="#" noChevron title={label} after={String(count)} className={`ck-choice${state ? ` ck-choice-is-${state}` : ''}${any ? ' ck-choice-any' : ''}`} onClick={onClick}>
       <span slot="media" className="ck-choice-media">
         {state === 'in' ? (
           <Check size={18} strokeWidth={2.25} className="ck-choice-check" role="img" aria-label="In" />
@@ -183,9 +183,10 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
   const [query, setQuery] = useState('');
   const count = (patch: Partial<Smart>) => s.recipes.filter((r) => matches(r, { ...emptySmart(), ...patch }, s.types)).length;
   const isAny = !FIELDS.find((x) => x.field === field)!.text(s.smart, s.types);
-  // the first choice: the rule cleared (every recipe), ✓ while it is
+  // the first choice: the rule cleared (every recipe), ✓ while it is; a thick band under it, as between a menu's groups,
+  // so it reads apart from the choices that narrow it (the user's pick of three mock-ups)
   // (on Type, where the choices have icons, its name lines up with theirs)
-  const anyRow = choice({ key: '(any)', label: 'Any', count: s.recipes.length, state: isAny ? 'in' : null, iconSpace: field === 'type', onClick: () => s.set(ANY[field]) });
+  const anyRow = choice({ key: '(any)', label: 'Any', count: s.recipes.length, state: isAny ? 'in' : null, iconSpace: field === 'type', any: true, onClick: () => s.set(ANY[field]) });
   // how to leave one out, above the choices (the user: at the top of the list, where it's read before tapping)
   const hint = (
     <BlockHeader key="hint" className="ck-choices-hint">

@@ -924,6 +924,10 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 .list.ck-smart-words { margin-top: 0; }
 /* a filter's page (slid in from its row): its choices as one list, ✓ (Tomato ink) on the left of the picked ones, a
    type's icon after it, how many recipes each matches on the right; Any the first choice, ✓ while nothing is picked */
+/* Any, the first choice, set apart by the menus' thick band (8px --ck-soft) instead of a hairline: it clears the rule
+   rather than narrowing it (the user picked this of three mock-ups) */
+.list.ck-choices li.ck-choice-any { border-bottom: 8px solid var(--ck-soft); }
+.list.ck-choices li.ck-choice-any .item-inner::after { display: none; }
 .list.ck-choices .ck-choice-media { display: inline-flex; align-items: center; gap: 10px; }
 .list.ck-choices .ck-choice-check { color: var(--ck-accent-ink); }
 .list.ck-choices .ck-choice-space { display: inline-block; width: 18px; }

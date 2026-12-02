@@ -2927,9 +2927,10 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${CUR} > .navbar .link.back`).tap(); await page.waitForTimeout(900);
     await page.locator(`${CUR} > .navbar a[aria-label="New cookbook"]`).tap(); await page.waitForTimeout(600);
     await page.locator(MENU_ROW, { hasText: /^New Cookbook$/ }).tap(); await page.waitForTimeout(600);
-    await prompt('Meat');
+    // Sauces and dressings has its own smart cookbook now (69g; Meat and poultry's isn't only the type's any more, 69d)
+    await prompt('Sauces');
     // the type has its smart cookbook already: the offer moves the recipes there, or keeps both
-    if (!(await page.locator(`${CUR} .ck-make-smart`, { hasText: 'Your Meat and poultry smart cookbook already gathers these' }).count())) throw new Error('“Meat” doesn’t offer the smart cookbook it has');
+    if (!(await page.locator(`${CUR} .ck-make-smart`, { hasText: 'Your Sauces and dressings smart cookbook already gathers these' }).count())) throw new Error('“Sauces” doesn’t offer the smart cookbook it has');
     await page.locator(`${CUR} .ck-make-smart .button`, { hasText: 'Keep both' }).tap(); await page.waitForTimeout(800);
     if (await page.locator(`${CUR} .ck-make-smart`).count()) throw new Error('Keep both doesn’t dismiss the offer');
   });

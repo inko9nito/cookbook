@@ -144,7 +144,9 @@ function MergeChoicesView({ recipes, choices: c, picks, onPick }: { recipes: Rec
       const head = `Only in “${whose(l.options[0].from)}”`;
       const last = groups[groups.length - 1];
       const row = check(l.key, text(l.options[0].value));
-      if (last && last.head === head && last.key.startsWith('extra:') && ls[ls.indexOf(l) - 1]?.kind === 'extra') last.rows.push(row);
+      // (a group header between them doesn't part them)
+      const before = ls.slice(0, ls.indexOf(l)).reverse().find((x) => (x.options[0].value as { kind?: string }).kind !== 'header');
+      if (last && last.head === head && last.key.startsWith('extra:') && before?.kind === 'extra') last.rows.push(row);
       else groups.push({ key: `extra:${l.key}`, head, rows: [row] });
     }
     return groups;

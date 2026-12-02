@@ -8,6 +8,7 @@ import GroceriesPage from './pages/GroceriesPage';
 import GroceryStoresPage from './pages/GroceryStoresPage';
 import RecipeTypesPage from './pages/RecipeTypesPage';
 import SmartCookbooksPage from './pages/SmartCookbooksPage';
+import DuplicatesPage from './pages/DuplicatesPage';
 import SettingsPage from './pages/SettingsPage';
 import StyleGuidePage from './pages/StyleGuidePage';
 import PrepearImportPage from './pages/PrepearImportPage';
@@ -30,6 +31,7 @@ const routes = [
   { path: '/settings/font/', component: FontPage },
   { path: '/settings/types/', component: RecipeTypesPage },
   { path: '/settings/smart/', component: SmartCookbooksPage },
+  { path: '/settings/duplicates/', component: DuplicatesPage },
 ];
 
 export default routes;

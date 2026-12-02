@@ -3,7 +3,7 @@ import {
   Page, Navbar, NavRight, Subnavbar, Link, Searchbar, Block, BlockFooter, Button,
   f7,
 } from 'framework7-react';
-import { ArrowUpDown, Ellipsis, Plus, ListOrdered, FolderPlus, Pencil, ImageIcon, Trash2, Sparkles, ListFilter, BookMinus } from 'lucide-react';
+import { ArrowUpDown, Ellipsis, Plus, ListOrdered, FolderPlus, Pencil, ImageIcon, Trash2, Sparkles, ListFilter, BookMinus, Tags } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import { navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
@@ -16,6 +16,7 @@ import EditCoverPopup from '../components/EditCoverPopup';
 import { CookbookPlates, WithLastWord } from '../components/ui/CookbookTile';
 import OrganizePopup from '../components/OrganizePopup';
 import SmartCookbookPopup from '../components/SmartCookbookPopup';
+import TypeTagsPopup from '../components/TypeTagsPopup';
 import { typeNamed, smartText, typeSmart } from '../lib/smart';
 import { useCookbooks, useStore } from '../data/store';
 import { changeNote, colorOf, platePhotos, cookbookRecipeIds, coversOf, existing, recipeIdsOf, uncategorizedIds, withoutRecipe, withRecipeIds, type BookColor, type Cookbook } from '../lib/cookbook';
@@ -65,6 +66,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   const [aboutOpen, setAboutOpen] = useState(false);
   // issue #184: the recipe tile held down (its menu takes it out of the cookbook)
   const [held, setHeld] = useState<Recipe | null>(null);
+  const [tagging, setTagging] = useState<Recipe | null>(null);
 
   const book = cookbooks.find((c) => c.id === f7route?.params.id);
   const sectionId = f7route?.params.sectionId ?? null;
@@ -428,7 +430,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
               {inShelf.length ? (
                 <div className="ck-shelf-row">
                   {inShelf.slice(0, SHELF).map((r) => (
-                    <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={smart ? undefined : () => setHeld(r)} />
+                    <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={() => setHeld(r)} />
                   ))}
                 </div>
               ) : (
@@ -442,7 +444,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         <Block key="grid" className="ck-card-grid">
           <div className="grid grid-cols-2 grid-gap">
             {(searching ? found : here).map((r) => (
-              <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={smart ? undefined : () => setHeld(r)} />
+              <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={() => setHeld(r)} />
             ))}
           </div>
         </Block>
@@ -472,8 +474,14 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         key="held-menu"
         opened={!!held}
         onClosed={() => setHeld(null)}
-        groups={[[held && { label: 'Remove from Cookbook', icon: BookMinus, danger: true, onClick: () => takeOut(held) }]]}
+        groups={[
+          // issue #189: its type and tags, without opening it
+          [held && { label: 'Type and Tags', icon: Tags, onClick: () => setTagging(held) }],
+          // not from a smart cookbook: it fills itself
+          [held && !smart && { label: 'Remove from Cookbook', icon: BookMinus, danger: true, onClick: () => takeOut(held) }],
+        ]}
       />
+      <TypeTagsPopup key="type-tags" recipe={tagging} onClosed={() => setTagging(null)} />
       <Menu
         key="about-menu"
         opened={aboutOpen}

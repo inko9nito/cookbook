@@ -54,26 +54,35 @@ export default function TypeSheet({ opened, title, types, picked, counts, noType
         </div>
       </Toolbar>
       <PageContent>
-        <div className="ck-type-tiles">
-          {tiles.map(({ id, name, Icon }) => {
-            const n = counts?.get(id);
-            return (
-              <Link
-                key={id}
-                noLinkClass
-                sheetClose
-                className={`ck-type-tile${picked === id ? ' ck-type-tile-on' : ''}`}
-                onClick={() => onPick(id)}
-                aria-pressed={picked === id}
-              >
-                <Icon size={24} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />
-                <span className="ck-type-tile-name">{name}</span>
-                {counts && <span className="ck-type-tile-count">{n ? `${n} ${n === 1 ? 'recipe' : 'recipes'}` : 'None yet'}</span>}
-              </Link>
-            );
-          })}
-        </div>
+        <TypeTiles tiles={tiles} picked={picked} counts={counts} closes onPick={onPick} />
       </PageContent>
     </Sheet>
+  );
+}
+
+type Tile = { id: string; name: string; Icon: ReturnType<typeof typeIcon> };
+
+/** The types as soft tiles, three to a row; the picked one ringed in Tomato. In the sheet a tap also closes it. */
+export function TypeTiles({ tiles, picked, counts, closes, onPick }: { tiles: Tile[]; picked: string | null; counts?: Map<string, number>; closes?: boolean; onPick: (id: string) => void }) {
+  return (
+    <div className="ck-type-tiles">
+      {tiles.map(({ id, name, Icon }) => {
+        const n = counts?.get(id);
+        return (
+          <Link
+            key={id}
+            noLinkClass
+            sheetClose={closes}
+            className={`ck-type-tile${picked === id ? ' ck-type-tile-on' : ''}`}
+            onClick={() => onPick(id)}
+            aria-pressed={picked === id}
+          >
+            <Icon size={24} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />
+            <span className="ck-type-tile-name">{name}</span>
+            {counts && <span className="ck-type-tile-count">{n ? `${n} ${n === 1 ? 'recipe' : 'recipes'}` : 'None yet'}</span>}
+          </Link>
+        );
+      })}
+    </div>
   );
 }

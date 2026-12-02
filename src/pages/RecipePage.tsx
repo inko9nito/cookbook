@@ -5,12 +5,13 @@ import {
 } from 'framework7-react';
 import {
   BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, Star, ChevronDown, ChevronRight, ExternalLink,
-  Pencil, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Trash2, PenLine, RefreshCw, Play,
+  Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Trash2, PenLine, RefreshCw, Play,
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
 import AddToCookbookPopup from '../components/AddToCookbookPopup';
+import TypeTagsPopup from '../components/TypeTagsPopup';
 import { AddRecipePopup } from '../components/AddGroceriesPopup';
 import { useAccount, useCookbooks, usePlanner, useStore } from '../data/store';
 import { showInPlanner } from '../data/plannerNav';
@@ -114,6 +115,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [mealFor, setMealFor] = useState<Day | null>(null);
   const [addingToCookbook, setAddingToCookbook] = useState(false);
+  const [editingTags, setEditingTags] = useState(false);
   const [addingToList, setAddingToList] = useState(false);
   const [fillOpen, setFillOpen] = useState(false);
   const { admin } = useAccount();
@@ -426,6 +428,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
       <ScaleSheet opened={scaleOpen} recipe={recipe} factor={factor} onFactor={setFactor} onClose={() => setScaleOpen(false)} />
 
       <AddToCookbookPopup opened={addingToCookbook} recipe={recipe} onClosed={() => setAddingToCookbook(false)} />
+      <TypeTagsPopup key="type-tags" recipe={editingTags ? recipe : null} onClosed={() => setEditingTags(false)} />
       {/* issue #64: its ingredients onto the grocery list, at the servings shown */}
       <AddRecipePopup recipe={addingToList ? recipe : null} servings={Math.round(recipe.servings * factor * 100) / 100} onClosed={() => setAddingToList(false)} />
 
@@ -454,7 +457,11 @@ export default function RecipePage({ f7route, f7router }: Props) {
         opened={moreOpen}
         onClosed={() => setMoreOpen(false)}
         groups={[
-          [{ label: 'Edit', icon: Pencil, onClick: () => f7router?.navigate(`/recipe/${recipe.id}/edit/`) }],
+          [
+            { label: 'Edit', icon: Pencil, onClick: () => f7router?.navigate(`/recipe/${recipe.id}/edit/`) },
+            // issue #189: without the editor, from the top of the page
+            { label: 'Type and Tags', icon: Tags, onClick: () => setEditingTags(true) },
+          ],
           [
             { label: 'Add to Cookbook', icon: BookPlus, onClick: () => setAddingToCookbook(true) },
             { label: 'Add to Planner', icon: CalendarPlus, onClick: addToPlanner },

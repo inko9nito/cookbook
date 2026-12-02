@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Page, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListInput, ListItem, BlockTitle, Block, Button, Chip, Stepper,
+  Page, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListInput, ListItem, BlockTitle, Block, Button, Stepper,
   SwipeoutActions, SwipeoutButton, Actions, ActionsGroup, ActionsButton, PhotoBrowser, Progressbar, f7,
 } from 'framework7-react';
 import { Camera, ImagePlus, Trash2, Plus, ArrowUp, ArrowDown, Crop, Star, Globe } from 'lucide-react';
 import { useStore } from '../data/store';
 import TypeSheet from '../components/TypeSheet';
-import { emptyRecipe, isVideoLink, typeOf, newId, titleCase, withRaw, linkedRecipe, recipeNamed, type Ingredient, type Photo, type Recipe, type Step } from '../lib/recipe';
+import TagChips from '../components/ui/TagChips';
+import { emptyRecipe, isVideoLink, typeOf, newId, withRaw, linkedRecipe, recipeNamed, type Ingredient, type Photo, type Recipe, type Step } from '../lib/recipe';
 import { parseLine, isHeaderLine, headerText, pastedLines, isStepLabel, stepText } from '../lib/ingredients';
 import IngredientSheet from '../components/IngredientSheet';
 import RecipeLinkPopup from '../components/RecipeLinkPopup';
@@ -277,15 +278,7 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
   const recipeType = typeOf(draft, settings.recipeTypes);
 
   // ── tags: one set of chips (every tag already used, A–Z), tap to toggle, "Add tag" for a new one ──
-  const allTags = useMemo(() => [...new Set([...recipes.flatMap((r) => r.tags), ...draft.tags])].sort(), [recipes, draft.tags]);
-  const toggleTag = (t: string) => set({ tags: draft.tags.includes(t) ? draft.tags.filter((x) => x !== t) : [...draft.tags, t] });
-  // a new tag is typed right at the end of the chips: Return (or leaving the field) adds it, selected
-  const [newTag, setNewTag] = useState('');
-  const addTag = () => {
-    const t = newTag.trim().replace(/^#+/, '').toLowerCase();
-    if (t && !draft.tags.includes(t)) set({ tags: [...draft.tags, t] });
-    setNewTag('');
-  };
+  const allTags = useMemo(() => [...new Set(recipes.flatMap((r) => r.tags))], [recipes]);
 
   // ── photos (kept on this phone only until photo upload in Phase 1). The first is the cover. ──
   const [photoIdx, setPhotoIdx] = useState(0);
@@ -755,34 +748,7 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
       />
       <Block key="tags" className="ck-stack">
         <span className="ck-label">Tags</span>
-        <div className="ck-chips">
-          {allTags.map((t) => (
-            <Chip key={t} text={titleCase(t)} className={`ck-chip ${draft.tags.includes(t) ? 'ck-chip-on' : ''}`} onClick={() => toggleTag(t)} />
-          ))}
-          <label className="ck-tag-add">
-            <Plus {...inlineIcon} />
-            {/* the field is exactly as wide as its text (the placeholder, or what's typed so far): an invisible copy of the
-                text sizes the cell the input fills */}
-            <span className="ck-tag-sizer" data-value={newTag || 'Add tag'}>
-              <input
-                type="text"
-                value={newTag}
-                placeholder="Add tag"
-                aria-label="Add a tag"
-                autoCapitalize="off"
-                enterKeyHint="done"
-                onChange={(e) => setNewTag(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addTag();
-                  }
-                }}
-                onBlur={addTag}
-              />
-            </span>
-          </label>
-        </div>
+        <TagChips all={allTags} tags={draft.tags} onChange={(tags) => set({ tags })} />
       </Block>
       <Block key="servings">
         <div className="ck-row" style={{ justifyContent: 'space-between' }}>

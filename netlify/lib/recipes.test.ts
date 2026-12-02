@@ -127,7 +127,7 @@ describe('settings', () => {
   test('defaults, then remembered (R1, R2)', async () => {
     const groceries = { groceryStores: [], groceryStore: '', groceryView: 'aisle', groceryAisles: {} };
     // issue #69: several tags match any of them unless "all" is picked; every type; the starting list of types
-    const types = { filterType: null, recipeTypes: DEFAULT_TYPES, typeCookbooks: [], keptCookbooks: [] };
+    const types = { filterType: null, recipeTypes: DEFAULT_TYPES, typeCookbooks: [], keptCookbooks: [], notDuplicates: [] };
     expect(await getSettings(db.sql, A)).toEqual({ sort: 'newest', filterTags: [], filterMode: 'any', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });
     await saveSettings(db.sql, A, { sort: 'az' });
     expect(await saveSettings(db.sql, A, { filterTags: ['quick'], filterMode: 'all' })).toEqual({ sort: 'az', filterTags: ['quick'], filterMode: 'all', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });

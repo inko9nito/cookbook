@@ -9,3 +9,6 @@ export const searchWords = (query: string) => fold(query).split(/\s+/).filter(Bo
 /** The items whose title has every word (all of them when there are no words). */
 export const searchByTitle = <T extends { title: string }>(items: T[], words: string[]) =>
   words.length ? items.filter((r) => words.every((w) => fold(r.title).includes(w))) : items;
+
+/** Whether a name has every word of a search (any name, when there are no words). */
+export const hasWords = (text: string, words: string[]) => words.every((w) => fold(text).includes(w));

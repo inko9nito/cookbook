@@ -251,7 +251,17 @@ const readDemoSettings = (): Settings => {
 
 // `?empty` (the demo only, for the UI check, issue #118): no recipes, cookbooks, plans or groceries, as on a new account
 const demoEmpty = typeof location !== 'undefined' && new URLSearchParams(location.search).has('empty');
-let demoRecipes: Recipe[] = demoEmpty ? [] : demoRecipesSeed();
+// issue #58: ?dupes adds two recipes that are the same as others (one by its name, one by its ingredients)
+const demoDupes = typeof location !== 'undefined' && new URLSearchParams(location.search).has('dupes');
+const withDupes = (list: Recipe[]): Recipe[] => {
+  const by = (id: string) => list.find((r) => r.id === id)!;
+  return [
+    ...list,
+    { ...by('6'), id: 'dup-6', title: 'Tahini sauce', photos: [], notes: '', timesMade: 1, rating: 0, tags: ['quick'], createdAt: '2026-11-20T10:00:00.000Z' },
+    { ...by('1'), id: 'dup-1', title: 'Grandma’s corn pudding', steps: [], timesMade: 2, createdAt: '2026-11-21T10:00:00.000Z' },
+  ];
+};
+let demoRecipes: Recipe[] = demoEmpty ? [] : demoDupes ? withDupes(demoRecipesSeed()) : demoRecipesSeed();
 let demoCookbooks: Cookbook[] = demoEmpty ? [] : demoCookbooksSeed();
 let demoPlanned: Planned[] = demoEmpty ? [] : demoPlannedSeed(today());
 let demoGroceries: GroceryItem[] = demoEmpty ? [] : demoGroceriesSeed(demoRecipes);

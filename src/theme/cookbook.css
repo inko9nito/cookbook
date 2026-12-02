@@ -2006,3 +2006,11 @@ html.ios .popover.ck-menu .ck-menu-title { padding: 12px 16px 8px; font-size: 13
 /* Issue #184: a recipe tile in a cookbook opens a menu on a long press, so iPhone Safari's own link preview and text
    selection stay off it */
 .ck-card-holdable { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Issue #189: Type and Tags, the types as the type sheet's tiles, lined up with the popup's block titles */
+.popup.ck-typetags-popup .ck-type-tiles { padding: 0 calc(var(--f7-block-padding-horizontal) + var(--f7-safe-area-left)); }
+
+/* Issue #58: Settings → Duplicates, each group a card of its recipes (a radio: the one kept), then Merge and Keep Both
+   side by side under it */
+.block.ck-dup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.block-footer.ck-dup-about { margin-top: 12px; }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addToNote, BOOK_COLORS, changeNote, colorOf, cookbookRecipeIds, coverOf, coverPhotos, coversFromSpots, coversOf, fromOrganizeRows, platePhotos, platesOf, spotsOf, organizeRows, placeName, placesOfRecipe, tidy, toggleIn, uncategorizedIds, withRecipeIds, type Cookbook, type OrganizeRow } from './cookbook';
+import { addToNote, BOOK_COLORS, changeNote, colorOf, cookbookRecipeIds, coverOf, coverPhotos, coversFromSpots, coversOf, fromOrganizeRows, platePhotos, platesOf, spotsOf, organizeRows, placeName, placesOfRecipe, tidy, toggleIn, uncategorizedIds, withoutRecipe, withRecipeIds, type Cookbook, type OrganizeRow } from './cookbook';
 import { emptyRecipe, type Recipe } from './recipe';
 
 const book: Cookbook = {
@@ -219,5 +219,18 @@ describe('where a recipe is (issue #41)', () => {
       ['dinners · Other', '/cookbook/d/section/o/'],
     ]);
     expect(placesOfRecipe([none], 'r')).toEqual([]);
+  });
+
+  test('taking a recipe out of a cookbook (issue #184)', () => {
+    const c: Cookbook = { ...book, recipeIds: ['a', 'b', 'c'], sections: [{ id: 'm', name: 'Meat', recipeIds: ['c', 'e'] }, { id: 's', name: 'Seafood', recipeIds: ['c'] }], coverRecipeIds: ['c', 'a'], coverRecipeId: 'c' };
+    const out = withoutRecipe(c, 'c');
+    expect(cookbookRecipeIds(out)).toEqual(['a', 'b', 'e']);
+    expect(out.sections.map((s) => s.recipeIds)).toEqual([['e'], []]);
+    // its cover plate fills itself again
+    expect(out.coverRecipeIds).toEqual(['', 'a']);
+    expect(out.coverRecipeId).toBeNull();
+    expect(withoutRecipe(c, 'a').coverRecipeIds).toEqual(['c']);
+    // not in it: nothing changes
+    expect(withoutRecipe(book, 'zz')).toEqual(book);
   });
 });

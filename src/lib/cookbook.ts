@@ -210,6 +210,22 @@ export const toggleIn = (c: Cookbook, sectionId: string | null, recipeId: string
   return withRecipeIds(c, sectionId, on ? [...ids, recipeId] : ids);
 };
 
+/**
+ * The cookbook without a recipe (issue #184: its page's ⋯ → Remove from Cookbook): out of Uncategorized and every section,
+ * and a cover plate it was chosen for goes back to filling itself. The recipe stays in Recipes.
+ */
+export function withoutRecipe(c: Cookbook, recipeId: string): Cookbook {
+  const covers = coversOf(c);
+  const kept = covers.map((id) => (id === recipeId ? '' : id));
+  while (kept.length && !kept[kept.length - 1]) kept.pop();
+  return {
+    ...c,
+    recipeIds: c.recipeIds.filter((id) => id !== recipeId),
+    sections: c.sections.map((s) => (s.recipeIds.includes(recipeId) ? { ...s, recipeIds: s.recipeIds.filter((id) => id !== recipeId) } : s)),
+    ...(covers.includes(recipeId) ? { coverRecipeIds: kept, coverRecipeId: c.coverRecipeId === recipeId ? null : c.coverRecipeId } : {}),
+  };
+}
+
 /** "1 recipe", "3 recipes" */
 export const recipeCount = (n: number) => `${n} ${n === 1 ? 'recipe' : 'recipes'}`;
 

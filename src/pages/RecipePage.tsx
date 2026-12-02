@@ -121,6 +121,8 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const [editingTags, setEditingTags] = useState(false);
   // issue #58: Merge With…: picking the other recipe, then the two to merge
   const [pickingMerge, setPickingMerge] = useState(false);
+  // its list only while it's open or closing (not every recipe on every recipe page)
+  const [mergeListed, setMergeListed] = useState(false);
   const [mergeWith, setMergeWith] = useState<string | null>(null);
   const [mergePair, setMergePair] = useState<Recipe[] | null>(null);
   const mergeRecipes = useMergeRecipes();
@@ -192,6 +194,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const recipeType = typeOf(recipe, settings.recipeTypes);
   // Merge With…: the recipes that look like this one first, then the rest A–Z
   const mergeChoices = (() => {
+    if (!mergeListed) return [];
     const others = recipes.filter((r) => r.id !== recipe.id).sort((a, b) => a.title.localeCompare(b.title));
     const alike = others.filter((r) => sameRecipe(recipe, r));
     return [...alike, ...others.filter((r) => !alike.includes(r))];
@@ -460,6 +463,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
         }}
         onClosed={() => {
           setPickingMerge(false);
+          setMergeListed(false);
           const other = recipes.find((r) => r.id === mergeWith);
           setMergeWith(null);
           if (other) setMergePair([recipe, other]);
@@ -525,7 +529,14 @@ export default function RecipePage({ f7route, f7router }: Props) {
           [
             { label: 'Duplicate', icon: Copy, onClick: () => soon('Duplicating') },
             // issue #58: a duplicate is usually noticed on its page
-            { label: 'Merge With…', icon: Merge, onClick: () => setPickingMerge(true) },
+            {
+              label: 'Merge With…',
+              icon: Merge,
+              onClick: () => {
+                setMergeListed(true);
+                setPickingMerge(true);
+              },
+            },
             { label: 'Share', icon: Share, onClick: () => soon('Sharing') },
           ],
           [

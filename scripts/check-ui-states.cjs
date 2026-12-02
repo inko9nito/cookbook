@@ -606,7 +606,7 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('02g-recipe-type-chip', async () => {
     await page.locator(`${CUR} .navbar a`, { hasText: 'Save' }).tap(); await page.waitForTimeout(900);
-    const chip = page.locator(`${CUR} .ck-type-chip`);
+    const chip = page.locator(`${CUR} .ck-belongs .ck-type-chip`);
     if ((await chip.textContent()).trim() !== 'Dessert') throw new Error(`the Type chip reads "${await chip.textContent()}"`);
     if (!(await chip.locator('svg').count())) throw new Error('the Type chip has no icon');
     await chip.scrollIntoViewIfNeeded(); await chip.tap(); await page.waitForTimeout(1200);
@@ -2691,7 +2691,7 @@ async function swipeLeft(ctx, page, locator) {
     const sections = (await page.locator(`${CUR} .ck-panel-rest .ck-sec h2`).allTextContents()).join(',');
     // issue #69: its type (with its icon) comes before the labels, which are only tags now
     if (sections !== 'Directions,Notes,Type,Labels,Cookbooks,Planned,Source') throw new Error(`the page ends with ${sections}`);
-    const type = (await page.locator(`${CUR} .ck-type-chip`).textContent()).trim();
+    const type = (await page.locator(`${CUR} .ck-belongs .ck-type-chip`).textContent()).trim();
     if (type !== 'Sides') throw new Error(`the type chip reads ${type}`);
     const labels = (await page.locator(`${CUR} .ck-belongs .chip:not(.ck-book-chip):not(.ck-plan-chip):not(.ck-type-chip)`).allTextContents()).join(',');
     if (labels !== 'Holiday') throw new Error(`the labels are ${labels}`);
@@ -2894,7 +2894,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${POP} .navbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(800);
     const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
     if (said !== `Saved “${title}”`) throw new Error(`Done says "${said}"`);
-    const type = (await page.locator(`${CUR} .ck-type-chip`).textContent()).trim();
+    const type = (await page.locator(`${CUR} .ck-belongs .ck-type-chip`).textContent()).trim();
     if (type !== 'Bread') throw new Error(`the recipe's type reads "${type}" after Done`);
     if (!(await page.locator(`${CUR} .ck-belongs .chip`, { hasText: 'Brunch' }).count())) throw new Error('the recipe page doesn’t show the new tag');
   });

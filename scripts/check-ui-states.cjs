@@ -751,13 +751,22 @@ async function swipeLeft(ctx, page, locator) {
     const li = page.locator('.ck-cook .ck-pane-steps li:has(label)').first();
     const extra = li.locator('.ck-step-extra .accordion-item-content');
     const h0 = await extra.evaluate((e) => e.getBoundingClientRect().height);
+    // its ingredients and timers slide up (Framework7 accordion), not vanish in one frame: its height in every frame for
+    // 700ms from the tap has one part-way (a single reading at 80ms was too close to when the slide starts, ~110ms)
+    await extra.evaluate((e) => {
+      window.ckHeights = [];
+      const t0 = performance.now();
+      const frame = () => {
+        window.ckHeights.push(e.getBoundingClientRect().height);
+        if (performance.now() - t0 < 700) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
     await li.locator('label').tap();
-    // its ingredients and timers slide up (Framework7 accordion), not vanish in one frame
-    await page.waitForTimeout(80);
-    const mid = await extra.evaluate((e) => e.getBoundingClientRect().height);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(800);
+    const heights = await page.evaluate(() => window.ckHeights);
     const end = await extra.evaluate((e) => e.getBoundingClientRect().height);
-    if (!(mid > 0 && mid < h0)) throw new Error(`step extras didn't slide (height ${Math.round(h0)} → ${Math.round(mid)} after 80ms)`);
+    if (!heights.some((h) => h > 0.5 && h < h0 - 0.5)) throw new Error(`step extras didn't slide (height ${Math.round(h0)} → ${heights.map(Math.round).join(',')})`);
     if (end !== 0) throw new Error(`step extras still ${Math.round(end)}px tall after ticking`);
   });
   await step('16d-cook-timer-running', async () => {

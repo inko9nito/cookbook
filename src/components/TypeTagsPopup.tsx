@@ -55,35 +55,38 @@ export default function TypeTagsPopup({ recipe, onClosed }: Props) {
             </Link>
           </NavRight>
         </Navbar>
-        <BlockTitle key="type-title" medium>
-          Type
-        </BlockTitle>
-        <Block key="types">
-          <div className="ck-chips ck-type-chips" role="radiogroup" aria-label="Type">
-            {settings.recipeTypes.map((t) => {
-              const Icon = typeIcon(t);
-              const on = type === t.id;
-              return (
-                <Link
-                  key={t.id}
-                  noLinkClass
-                  {...{ role: 'radio', 'aria-checked': on }}
-                  className={`chip ck-chip ck-type-chip${on ? ' ck-chip-on' : ''}`}
-                  onClick={() => setType(on ? null : t.id)}
-                >
-                  <Icon {...inlineIcon} aria-hidden="true" />
-                  <span className="chip-label">{t.name}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </Block>
-        <BlockTitle key="tags-title" medium>
-          Tags
-        </BlockTitle>
-        <Block key="tags">
-          <TagChips all={allTags} tags={tags} onChange={setTags} />
-        </Block>
+        {/* only while it's open: not the chips on every page that has it */}
+        {recipe && [
+          <BlockTitle key="type-title" medium>
+            Type
+          </BlockTitle>,
+          <Block key="types">
+            <div className="ck-chips ck-type-chips" role="radiogroup" aria-label="Type">
+              {settings.recipeTypes.map((t) => {
+                const Icon = typeIcon(t);
+                const on = type === t.id;
+                return (
+                  <Link
+                    key={t.id}
+                    noLinkClass
+                    {...{ role: 'radio', 'aria-checked': on }}
+                    className={`chip ck-chip ck-type-chip${on ? ' ck-chip-on' : ''}`}
+                    onClick={() => setType(on ? null : t.id)}
+                  >
+                    <Icon {...inlineIcon} aria-hidden="true" />
+                    <span className="chip-label">{t.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </Block>,
+          <BlockTitle key="tags-title" medium>
+            Tags
+          </BlockTitle>,
+          <Block key="tags">
+            <TagChips all={allTags} tags={tags} onChange={setTags} />
+          </Block>,
+        ]}
       </Page>
     </Popup>
   );

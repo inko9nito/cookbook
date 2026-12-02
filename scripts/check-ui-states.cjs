@@ -685,7 +685,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator('.navbar a[aria-label="More actions"]:visible').first().tap(); await page.waitForTimeout(500);
     // #39: the user's order and words, in four groups with a thick band between them
     const groups = await page.locator('.popover.modal-in .ck-menu-list').evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll('.item-title')].map((t) => t.textContent).join('|')));
-    if (groups.join(' / ') !== 'Edit / Add to Cookbook|Add to Planner|Add to Grocery List / Duplicate|Share / Delete') throw new Error(`the recipe menu reads ${groups.join(' / ')}`);
+    if (groups.join(' / ') !== 'Edit|Type and Tags / Add to Cookbook|Add to Planner|Add to Grocery List / Duplicate|Share / Delete') throw new Error(`the recipe menu reads ${groups.join(' / ')}`);
     const band = await page.locator('.popover.modal-in .ck-menu-list').nth(1).evaluate((l) => getComputedStyle(l).borderTopWidth);
     if (band !== '8px') throw new Error(`the band between groups is ${band}`);
     const weight = await page.locator('.popover.modal-in .item-title').first().evaluate((t) => getComputedStyle(t).fontWeight);

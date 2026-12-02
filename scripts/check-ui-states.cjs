@@ -2825,7 +2825,7 @@ async function swipeLeft(ctx, page, locator) {
     if (!(await page.locator(`${CUR} .ck-card`).count())) throw new Error('holding a tile opened the recipe');
     const rows = (await page.locator(MENU_ROW).allTextContents()).map((t) => t.trim());
     if (rows.join('|') !== 'Remove from Cookbook') throw new Error(`holding a tile shows ${JSON.stringify(rows)}`);
-    await page.screenshot({ path: path.join(OUT, '184c-hold-a-tile.png') });
+    await page.screenshot({ path: path.join(OUT, '184c-hold-a-tile-menu.png') });
     await page.locator(MENU_ROW, { hasText: 'Remove from Cookbook' }).tap(); await page.waitForTimeout(800);
     const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
     if (!said.startsWith(`Removed “${title}” from “Grilling”`)) throw new Error(`the toast says "${said}"`);
@@ -2834,11 +2834,7 @@ async function swipeLeft(ctx, page, locator) {
     if ((await tilesIn()).length !== before.length) throw new Error(`after Undo Grilling shows ${JSON.stringify(await tilesIn())}`);
   });
   await step('184b-no-remove-elsewhere', async () => {
-    // a smart cookbook's tiles have no menu to hold
-    await page.locator('.tabbar a[aria-label="Cookbooks"]').tap(); await page.waitForTimeout(900);
-    await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Meat and poultry' }).tap(); await page.waitForTimeout(1000);
-    if (await page.locator(`${CUR} .ck-card-holdable`).count()) throw new Error('a smart cookbook’s tiles can be held for Remove from Cookbook');
-    // from Recipes
+    // from Recipes (leaving Cookbooks takes it back to its first page)
     await page.locator('.tabbar a[aria-label="Recipes"]').tap(); await page.waitForTimeout(800);
     await page.locator(`${CUR} .ck-card`).first().tap(); await page.waitForTimeout(1000);
     if ((await moreRows()).includes('Remove from Cookbook')) throw new Error('a recipe opened from Recipes offers Remove from Cookbook');
@@ -2846,6 +2842,8 @@ async function swipeLeft(ctx, page, locator) {
     // from a smart cookbook: it fills itself
     await page.locator('.tabbar a[aria-label="Cookbooks"]').tap(); await page.waitForTimeout(900);
     await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Meat and poultry' }).tap(); await page.waitForTimeout(1000);
+    // its tiles have no menu to hold either
+    if (await page.locator(`${CUR} .ck-card-holdable`).count()) throw new Error('a smart cookbook’s tiles can be held for Remove from Cookbook');
     await page.locator(`${CUR} .ck-card`).first().tap(); await page.waitForTimeout(1000);
     if ((await moreRows()).includes('Remove from Cookbook')) throw new Error('a recipe opened from a smart cookbook offers Remove from Cookbook');
     await closeMenu();

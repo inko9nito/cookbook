@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Popup, Page, View, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListInput, ListButton, Block, BlockFooter,
-  Searchbar, Segmented, Button, BlockHeader, f7,
+  Searchbar, Segmented, Button, BlockHeader, BlockTitle, f7,
 } from 'framework7-react';
 import { Ban, Check, ChefHat } from 'lucide-react';
 import { photoStyle } from './ui/photo';
@@ -259,23 +259,32 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
     ];
   } else if (field === 'name') {
     body = [
-      <List key="words" strongIos insetIos dividersIos className="ck-smart-words">
+      // two fields, each its own box with its label above it (the user's direction)
+      <BlockTitle key="has-label" className="ck-smart-words-label">
+        Has these words
+      </BlockTitle>,
+      <List key="has" strongIos insetIos className="ck-smart-words">
         <ListInput
           type="text"
-          label="Has these words"
           placeholder="Like “chicken”"
           value={s.smart.name}
           maxlength={120}
           clearButton
+          inputId="ck-smart-name-has"
           onInput={(e: { target: { value: string } }) => s.set({ name: e.target.value })}
         />
+      </List>,
+      <BlockTitle key="not-label" className="ck-smart-words-label">
+        Doesn’t have these words
+      </BlockTitle>,
+      <List key="not" strongIos insetIos className="ck-smart-words">
         <ListInput
           type="text"
-          label="Doesn’t have these words"
           placeholder="Like “curry”"
           value={s.smart.nameNot}
           maxlength={120}
           clearButton
+          inputId="ck-smart-name-not"
           onInput={(e: { target: { value: string } }) => s.set({ nameNot: e.target.value })}
         />
       </List>,

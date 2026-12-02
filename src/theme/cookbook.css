@@ -916,6 +916,9 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
    under them, the recipes that match as photo tiles, three to a row */
 .list.ck-smart-rows .ck-smart-row-set .item-after { color: var(--ck-fg); }
 .list.ck-smart-clear { margin-top: 12px; }
+/* Name's two fields, each its own box with its label above it (the user's direction), lined up with the box's text */
+.block-title.ck-smart-words-label { margin-top: 20px; margin-bottom: 8px; font-size: 15px; font-weight: 500; color: var(--ck-fg2); }
+.list.ck-smart-words { margin-top: 0; }
 /* a filter's page (slid in from its row): its choices as one list, ✓ (Tomato ink) on the left of the picked ones, a
    type's icon after it, how many recipes each matches on the right; Any the first choice, ✓ while nothing is picked */
 .list.ck-choices .ck-choice-media { display: inline-flex; align-items: center; gap: 10px; }

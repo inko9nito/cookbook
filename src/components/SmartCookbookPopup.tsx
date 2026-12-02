@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Popup, Page, View, Navbar, NavLeft, NavTitle, NavRight, Link, List, ListItem, ListInput, ListButton, Block, BlockFooter,
-  Searchbar, Segmented, Button, f7,
+  Searchbar, Segmented, Button, BlockHeader, f7,
 } from 'framework7-react';
 import { Ban, Check, ChefHat } from 'lucide-react';
 import { photoStyle } from './ui/photo';
@@ -174,7 +174,7 @@ const IN_OUT = {
  * there to confirm; Any there cleared them), then its choices as one list, Any first (✓ while nothing's picked; tapping
  * it clears the rule), each with how many recipes it matches: every rule the same way. Type, Tags and Source take some in and leave
  * some out (the user: "it can have these words but not these"): a tap puts a choice in (✓), the next leaves it out
- * (⊘), the next clears it, and a line under the list says so. Tags adds Match Any / All and a search field, Source a
+ * (⊘), the next clears it, and a line above the list says so. Tags adds Match Any / All and a search field, Source a
  * search field; Name is words typed, the ones it has and the ones it doesn't.
  */
 function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field } }; f7router?: { back: () => void } }) {
@@ -186,10 +186,11 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
   // the first choice: the rule cleared (every recipe), ✓ while it is
   // (on Type, where the choices have icons, its name lines up with theirs)
   const anyRow = choice({ key: '(any)', label: 'Any', count: s.recipes.length, state: isAny ? 'in' : null, iconSpace: field === 'type', onClick: () => s.set(ANY[field]) });
+  // how to leave one out, above the choices (the user: at the top of the list, where it's read before tapping)
   const hint = (
-    <BlockFooter key="hint" className="ck-choices-hint">
+    <BlockHeader key="hint" className="ck-choices-hint">
       Tap once to take it in, again to leave it out.
-    </BlockFooter>
+    </BlockHeader>
   );
 
   let body: ReactNode = null;
@@ -245,11 +246,11 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
           </Segmented>
         </Block>
       ),
+      rows.length > 0 && hint,
       <List key="choices" strongIos insetIos dividersIos className="ck-choices">
         {!query && anyRow}
         {rows.map((row) => choice({ key: row.value, label: row.label, count: row.n, state: stateOf(row.value), icon: row.icon, onClick: () => tap(row.value) }))}
       </List>,
-      rows.length > 0 && hint,
       !rows.length && (
         <BlockFooter key="none" className="ck-not-found">
           {query ? 'Nothing found' : field === 'tags' ? 'No tags yet. Add them in a recipe’s editor.' : 'No sources yet.'}

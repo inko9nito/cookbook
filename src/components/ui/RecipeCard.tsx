@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'framework7-react';
 import { Star, ChefHat, Link2, Play } from 'lucide-react';
 import { coverPhoto, isBookmark, isVideoLink, type Recipe } from '../../lib/recipe';
@@ -8,12 +9,31 @@ import { photoStyle } from './photo';
  * stars once rated. No source (#14 feedback: not needed on a card; the recipe page shows it).
  * Shown two to a row on the Recipes screen. No shadow: the white card on the grey page is enough.
  */
-export default function RecipeCard({ recipe, cookbookId }: { recipe: Recipe; /** shown in this cookbook: its page can take it out (issue #184) */ cookbookId?: string }) {
+type Props = {
+  recipe: Recipe;
+  /** shown in this cookbook: its page can take it out (issue #184) */
+  cookbookId?: string;
+  /** a long press (Framework7's taphold; the tap that follows doesn't open the recipe): a menu for it, #184 */
+  onHold?: () => void;
+};
+
+export default function RecipeCard({ recipe, cookbookId, onHold }: Props) {
+  const el = useRef<HTMLElement | null>(null);
+  const hold = useRef(onHold);
+  hold.current = onHold;
+  const holdable = !!onHold;
+  useEffect(() => {
+    const card = el.current;
+    if (!card || !holdable) return;
+    const held = () => hold.current?.();
+    card.addEventListener('taphold', held);
+    return () => card.removeEventListener('taphold', held);
+  }, [holdable]);
   // issue #153: a recipe that's only a link so far has a small badge on its photo: a link, or play for a video
   const video = isVideoLink(recipe.sourceUrl);
   const badge = isBookmark(recipe) ? (video ? Play : Link2) : null;
   return (
-    <Link href={`/recipe/${recipe.id}/${cookbookId ? `?cookbook=${cookbookId}` : ''}`} noLinkClass className="ck-card">
+    <Link href={`/recipe/${recipe.id}/${cookbookId ? `?cookbook=${cookbookId}` : ''}`} noLinkClass className={`ck-card${holdable ? ' ck-card-holdable' : ''}`} ref={el as never}>
       {coverPhoto(recipe) ? (
         <span className="ck-card-photo ck-photo" style={photoStyle(coverPhoto(recipe))} aria-hidden="true" />
       ) : (

@@ -3,7 +3,7 @@ import {
   Page, Navbar, NavRight, Subnavbar, Link, Searchbar, Block, BlockFooter, Button,
   f7,
 } from 'framework7-react';
-import { ArrowUpDown, Ellipsis, Plus, ListOrdered, FolderPlus, Pencil, ImageIcon, Trash2, Sparkles, ListFilter } from 'lucide-react';
+import { ArrowUpDown, Ellipsis, Plus, ListOrdered, FolderPlus, Pencil, ImageIcon, Trash2, Sparkles, ListFilter, BookMinus } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import { navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
@@ -18,7 +18,7 @@ import OrganizePopup from '../components/OrganizePopup';
 import SmartCookbookPopup from '../components/SmartCookbookPopup';
 import { typeNamed, smartText, typeSmart } from '../lib/smart';
 import { useCookbooks, useStore } from '../data/store';
-import { changeNote, colorOf, platePhotos, cookbookRecipeIds, coversOf, existing, recipeIdsOf, uncategorizedIds, withRecipeIds, type BookColor, type Cookbook } from '../lib/cookbook';
+import { changeNote, colorOf, platePhotos, cookbookRecipeIds, coversOf, existing, recipeIdsOf, uncategorizedIds, withoutRecipe, withRecipeIds, type BookColor, type Cookbook } from '../lib/cookbook';
 import { CookbookSort, newId, SORT_LABELS, sortRecipes, typeOf, type Recipe } from '../lib/recipe';
 import { searchByTitle, searchWords } from '../lib/search';
 import CookingFab from '../components/CookingFab';
@@ -63,6 +63,8 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   const [organizing, setOrganizing] = useState(false);
   const [editingFilters, setEditingFilters] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  // issue #184: the recipe tile held down (its menu takes it out of the cookbook)
+  const [held, setHeld] = useState<Recipe | null>(null);
 
   const book = cookbooks.find((c) => c.id === f7route?.params.id);
   const sectionId = f7route?.params.sectionId ?? null;
@@ -155,6 +157,11 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   const canOrganize = !smart && (cookbookRecipeIds(book).some((id) => byId.has(id)) || book.sections.length > 1);
 
   const save = (c: Cookbook) => saveCookbook(c);
+  // issue #184: out of the whole cookbook (it stays in Recipes), with Undo
+  const takeOut = (r: Recipe) => {
+    saveCookbook(withoutRecipe(book, r.id));
+    say(`Removed “${r.title}” from “${book.name}”`, { undo: () => saveCookbook(book) });
+  };
   // issue #95: the cookbook's sort, for every shelf, section and search in it (Manual: the order Organize sets)
   // a smart cookbook's own order is newest first, so Manual isn't offered and it reads as Newest first
   const sort = smart && cookbookSort(book.id) === 'manual' ? 'newest' : cookbookSort(book.id);
@@ -421,7 +428,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
               {inShelf.length ? (
                 <div className="ck-shelf-row">
                   {inShelf.slice(0, SHELF).map((r) => (
-                    <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} />
+                    <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={smart ? undefined : () => setHeld(r)} />
                   ))}
                 </div>
               ) : (
@@ -435,7 +442,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         <Block key="grid" className="ck-card-grid">
           <div className="grid grid-cols-2 grid-gap">
             {(searching ? found : here).map((r) => (
-              <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} />
+              <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={smart ? undefined : () => setHeld(r)} />
             ))}
           </div>
         </Block>
@@ -460,6 +467,13 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         ]}
       />
 
+      {/* issue #184: a recipe tile held down, as iOS opens a menu on a long press */}
+      <Menu
+        key="held-menu"
+        opened={!!held}
+        onClosed={() => setHeld(null)}
+        groups={[[held && { label: 'Remove from Cookbook', icon: BookMinus, danger: true, onClick: () => takeOut(held) }]]}
+      />
       <Menu
         key="about-menu"
         opened={aboutOpen}

@@ -2807,7 +2807,37 @@ async function swipeLeft(ctx, page, locator) {
     const after = await tilesIn();
     if (after.includes(title) || after.length !== before.length - 1) throw new Error(`Grilling shows ${JSON.stringify(after)} after taking out "${title}" (was ${JSON.stringify(before)})`);
   });
+  // holding a recipe tile down (Framework7's taphold) opens a menu from it with Remove from Cookbook; it doesn't open the recipe
+  const holdCard = async (card) => {
+    await card.scrollIntoViewIfNeeded();
+    const box = await card.boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    const x = box.x + box.width / 2, y = box.y + box.height / 3;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await page.waitForTimeout(1000);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await cdp.detach(); await page.waitForTimeout(800);
+  };
+  await step('184c-hold-a-tile', async () => {
+    const before = await tilesIn();
+    const card = page.locator(`${CUR} .ck-card`).first();
+    const title = (await card.locator('.ck-card-title').textContent()).trim();
+    await holdCard(card);
+    if (!(await page.locator(`${CUR} .ck-card`).count())) throw new Error('holding a tile opened the recipe');
+    const rows = (await page.locator(MENU_ROW).allTextContents()).map((t) => t.trim());
+    if (rows.join('|') !== 'Remove from Cookbook') throw new Error(`holding a tile shows ${JSON.stringify(rows)}`);
+    await page.screenshot({ path: path.join(OUT, '184c-hold-a-tile.png') });
+    await page.locator(MENU_ROW, { hasText: 'Remove from Cookbook' }).tap(); await page.waitForTimeout(800);
+    const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
+    if (!said.startsWith(`Removed “${title}” from “Grilling”`)) throw new Error(`the toast says "${said}"`);
+    if ((await tilesIn()).includes(title)) throw new Error(`"${title}" is still in Grilling`);
+    await page.locator('.toast.modal-in .toast-button').tap(); await page.waitForTimeout(800);
+    if ((await tilesIn()).length !== before.length) throw new Error(`after Undo Grilling shows ${JSON.stringify(await tilesIn())}`);
+  });
   await step('184b-no-remove-elsewhere', async () => {
+    // a smart cookbook's tiles have no menu to hold
+    await page.locator('.tabbar a[aria-label="Cookbooks"]').tap(); await page.waitForTimeout(900);
+    await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Meat and poultry' }).tap(); await page.waitForTimeout(1000);
+    if (await page.locator(`${CUR} .ck-card-holdable`).count()) throw new Error('a smart cookbook’s tiles can be held for Remove from Cookbook');
     // from Recipes
     await page.locator('.tabbar a[aria-label="Recipes"]').tap(); await page.waitForTimeout(800);
     await page.locator(`${CUR} .ck-card`).first().tap(); await page.waitForTimeout(1000);

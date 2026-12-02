@@ -2799,6 +2799,9 @@ async function swipeLeft(ctx, page, locator) {
     await page.screenshot({ path: path.join(OUT, '69a-smart-cookbook-about.png') });
     await closeMenu();
     if ((await page.locator(`${CUR} .ck-card-grid .ck-card`).count()) !== 4) throw new Error('the smart cookbook doesn’t show its 4 meat recipes');
+    // its title wraps plainly: balanced wrapping with the sparkle in it broke short names on iPhone Safari ("To / try")
+    const wrap = await page.locator(`${CUR} .ck-book-hero-title`).evaluate((e) => getComputedStyle(e).textWrap || getComputedStyle(e).textWrapStyle);
+    if (/balance/.test(wrap)) throw new Error(`a smart cookbook's title wraps with ${wrap}`);
     // it fills itself: no adding recipes, and its ⋯ has no sections or Organize
     if (await page.locator(`${CUR} > .navbar a[aria-label="Add recipes"]`).count()) throw new Error('a smart cookbook has Add recipes');
     await page.locator(`${CUR} > .navbar a[aria-label="More actions"]`).tap(); await page.waitForTimeout(700);

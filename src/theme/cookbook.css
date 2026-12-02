@@ -903,6 +903,9 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 /* a word and what's after it (a sparkle) stay on one line */
 .ck-nowrap { white-space: nowrap; }
 .ck-smart-mark { vertical-align: -1px; margin-left: 5px; color: var(--ck-accent-ink); }
+/* a smart cookbook's title wraps plainly: with the sparkle button in it, iPhone Safari's balanced wrapping sometimes
+   broke even a short name ("To / try") the first time the page was drawn, until the app was opened again */
+.ck-book-hero-title:has(.ck-smart-about) { text-wrap: wrap; }
 /* on its page, a button right after the name (36px to tap, the sparkle drawn at 22px) that explains it; raised so the
    sparkle sits up by the tops of the letters, not on the line (the user: too low) */
 .link.ck-smart-about { display: inline-flex; vertical-align: 2px; width: 36px; height: 36px; justify-content: center; align-items: center; margin-left: 4px; color: var(--ck-accent-ink); }

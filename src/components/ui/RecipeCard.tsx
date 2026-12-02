@@ -18,12 +18,13 @@ type Props = {
 };
 
 export default function RecipeCard({ recipe, cookbookId, onHold }: Props) {
-  const el = useRef<HTMLElement | null>(null);
+  // Framework7's Link hands its ref { el }, not the element
+  const el = useRef<{ el: HTMLElement | null } | null>(null);
   const hold = useRef(onHold);
   hold.current = onHold;
   const holdable = !!onHold;
   useEffect(() => {
-    const card = el.current;
+    const card = el.current?.el;
     if (!card || !holdable) return;
     const held = () => hold.current?.();
     card.addEventListener('taphold', held);

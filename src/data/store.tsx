@@ -235,6 +235,8 @@ export function useStore() {
     loadError: !recipesQuery.data && recipesQuery.error instanceof Error ? recipesQuery.error.message : null,
     reload: () => recipesQuery.refetch(),
     saveRecipe: (r: Recipe) => save.mutate(r),
+    /** a save to wait on (an undo that puts a recipe back before what points at it) */
+    saveRecipeAsync: (r: Recipe) => save.mutateAsync(r),
     deleteRecipe: (id: string) => remove.mutate(id),
     settings,
     sort: settings.sort,

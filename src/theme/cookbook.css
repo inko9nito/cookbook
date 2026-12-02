@@ -2006,3 +2006,21 @@ html.ios .popover.ck-menu .ck-menu-title { padding: 12px 16px 8px; font-size: 13
 /* Issue #184: a recipe tile in a cookbook opens a menu on a long press, so iPhone Safari's own link preview and text
    selection stay off it */
 .ck-card-holdable { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Issue #189: Type and Tags, the types as the type sheet's tiles, lined up with the popup's block titles */
+/* #189: Type and Tags' types, one picked */
+.chip.ck-chip.ck-type-chip.ck-chip-on { color: var(--ck-surface); }
+.chip.ck-chip.ck-type-chip.ck-chip-on .ck-icon { color: inherit; }
+
+/* Issue #58: Settings → Duplicates, each group a card of its recipes (a radio: the one kept), then Merge and Keep Both
+   side by side under it */
+.block.ck-dup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.block-footer.ck-dup-about { margin-top: 12px; }
+/* #58: Merge Recipes, item by item: a part (Details, Ingredients, Directions), then each choice as a small muted header
+   over its own card, like iOS Settings' groups; long lines and steps wrap; "11 others the same" muted after a part's title */
+.list.ck-merge-list .item-title { white-space: normal; }
+.block-title.ck-merge-part { margin-top: 32px; }
+.block-title.ck-merge-head { margin-top: 20px; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--ck-muted); white-space: normal; }
+.block-title.ck-merge-head + .list.ck-merge-list { margin-top: 0; }
+.block-title .ck-merge-same { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--ck-muted); }
+.block-footer.ck-dup-same { margin-top: 16px; }

@@ -176,6 +176,8 @@ export const Settings = z.object({
   typeCookbooks: z.array(z.string().min(1).max(64)).max(200).default([]),
   /** issue #69: hand-made cookbooks named for a type whose offer to become smart was turned down ("Keep as it is") */
   keptCookbooks: z.array(z.string().min(1).max(64)).max(1000).default([]),
+  /** issue #58: pairs of recipes the user said aren't duplicates ("Keep Both"), each as their two ids, sorted, "a|b" */
+  notDuplicates: z.array(z.string().min(3).max(130)).max(2000).default([]),
   /** the Cookbooks tab as collage tiles or as a list (issue #25 redesign), remembered like the sort */
   cookbookView: z.enum(['grid', 'list']).default('grid'),
   /** issue #95: each cookbook's sort (its sections' too), by cookbook id; one not listed is in its manual order */

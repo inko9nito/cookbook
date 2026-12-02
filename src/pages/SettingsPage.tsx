@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Page, Navbar, NavTitle, List, ListItem, Link, Block, BlockFooter, Toggle, f7 } from 'framework7-react';
 import { showTabbar } from '../components/ui/tabbar';
 import { useAuth } from '../data/auth';
-import { clearCache, useAccount } from '../data/store';
+import { clearCache, useAccount, useStore } from '../data/store';
+import { duplicateGroups } from '../lib/duplicates';
 import { inlineIcon } from '../components/ui/icons';
 import { appVersion, updateApp } from '../lib/appUpdate';
 import { reopenOnTab } from '../data/startTab';
@@ -14,6 +15,8 @@ export default function SettingsPage() {
   const { email, signOut } = useAuth();
   const { admin } = useAccount();
   const push = usePush();
+  const { recipes, settings } = useStore();
+  const dupes = useMemo(() => duplicateGroups(recipes, settings.notDuplicates).length, [recipes, settings.notDuplicates]);
   const confirmSignOut = () =>
     f7.dialog
       .create({
@@ -85,6 +88,8 @@ export default function SettingsPage() {
         <ListItem link="/settings/types/" title="Recipe Types" />
         {/* issue #69: every smart cookbook and its rules */}
         <ListItem link="/settings/smart/" title="Smart Cookbooks" />
+        {/* issue #58: recipes that look like the same recipe twice, to merge; how many groups, when there are some */}
+        <ListItem link="/settings/duplicates/" title="Duplicates" after={dupes ? String(dupes) : undefined} />
         <ListItem link="/settings/style-guide/" title="Appearance" />
       </List>
       {/* issue #169: a push when a cook mode timer is up, and the count of recipes cooking on the app icon. Only where

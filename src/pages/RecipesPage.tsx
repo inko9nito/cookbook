@@ -3,7 +3,7 @@ import {
   Page, Navbar, NavTitle, NavRight, Subnavbar, Link, Searchbar,
   Block, BlockFooter, Button,
 } from 'framework7-react';
-import { ArrowUpDown, Plus, Soup, Link2, Camera, PenLine, ChevronDown } from 'lucide-react';
+import { ArrowUpDown, Plus, Soup, Link2, Camera, PenLine, ChevronDown, Tags } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import { useAccount, useStore } from '../data/store';
 import { NO_TYPE, SORT_LABELS, SortKey, sortRecipes, typeOf } from '../lib/recipe';
@@ -14,6 +14,8 @@ import { inlineIcon, navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
 import { useAtTop } from '../components/ui/atTop';
 import RecipeCard from '../components/ui/RecipeCard';
+import TypeTagsPopup from '../components/TypeTagsPopup';
+import type { Recipe } from '../lib/recipe';
 import { FilterButtonsSkeleton, RecipeGridSkeleton } from '../components/ui/Skeletons';
 import { searchByTitle, searchWords } from '../lib/search';
 import { MAX_READ_IMAGES } from '../lib/read-recipe';
@@ -32,6 +34,9 @@ export default function RecipesPage({ f7router }: Props) {
   const [sortOpen, setSortOpen] = useState(false);
   // issue #17: + asks how: from a link (#15), from photos or screenshots (picked here, read in the editor), or type it in
   const [newOpen, setNewOpen] = useState(false);
+  // issue #189: the tile held down, and the recipe whose type and tags are being changed
+  const [held, setHeld] = useState<Recipe | null>(null);
+  const [tagging, setTagging] = useState<Recipe | null>(null);
   // issue #146: reading recipes uses Claude, which only the admin's cookbook has; anyone else's + goes straight to typing
   const { admin } = useAccount();
   const startNew = () => (admin ? setNewOpen(true) : f7router?.navigate('/recipe/new/'));
@@ -177,10 +182,14 @@ export default function RecipesPage({ f7router }: Props) {
       <Block key="grid" className="ck-card-grid">
         <div className="grid grid-cols-2 grid-gap">
           {found.map((r) => (
-            <RecipeCard key={r.id} recipe={r} />
+            <RecipeCard key={r.id} recipe={r} onHold={() => setHeld(r)} />
           ))}
         </div>
       </Block>
+
+      {/* issue #189: hold a recipe's tile for its type and tags, without opening it */}
+      <Menu key="held-menu" opened={!!held} onClosed={() => setHeld(null)} groups={[[{ label: 'Type and Tags', icon: Tags, onClick: () => setTagging(held) }]]} />
+      <TypeTagsPopup key="type-tags" recipe={tagging} onClosed={() => setTagging(null)} />
 
       <Menu
         key="new-menu"

@@ -2930,8 +2930,11 @@ async function swipeLeft(ctx, page, locator) {
     await page.screenshot({ path: path.join(OUT, '58a-duplicates-list.png') });
   });
   await step('58b-duplicates-merge', async () => {
-    await page.locator(`${DUP} .ck-dup-actions`).last().locator('.button', { hasText: 'Merge' }).tap(); await page.waitForTimeout(600);
-    await page.locator('.dialog.modal-in .dialog-button', { hasText: 'OK' }).tap(); await page.waitForTimeout(900);
+    // Merge opens the compare step; its Merge merges
+    await page.locator(`${DUP} .ck-dup-actions`).last().locator('.button', { hasText: 'Merge' }).tap(); await page.waitForTimeout(1200);
+    if (!(await page.locator('.popup.modal-in.ck-merge-popup').count())) throw new Error('Merge doesn’t open the compare step');
+    await page.screenshot({ path: path.join(OUT, '58b-duplicates-compare.png') });
+    await page.locator('.popup.modal-in.ck-merge-popup .navbar a', { hasText: 'Merge' }).tap(); await page.waitForTimeout(1400);
     const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
     if (said !== 'Merged into “Tahini Sauce”') throw new Error(`Merge says "${said}"`);
     if ((await dupTitles()).length !== 1) throw new Error('the merged group is still listed');
@@ -2964,6 +2967,10 @@ async function swipeLeft(ctx, page, locator) {
     const POP = '.popup.modal-in.ck-merge-popup';
     const keep = (await page.locator(`${POP} li:has(input:checked) .item-title`).first().evaluate((t) => t.childNodes[0].textContent)).trim();
     if (keep !== 'Corn pudding') throw new Error(`Merge Recipes keeps "${keep}" to start with`);
+    // the compare step: the copy has no directions, so they're only in the one kept
+    const only = (await page.locator(`${POP} .ck-dup-only`).allTextContents()).map((t) => t.trim());
+    if (only.join('|') !== 'Only in “Corn pudding”Kept') throw new Error(`the compare step reads ${JSON.stringify(only)}`);
+    if (!(await page.locator(`${POP} .ck-dup-diff .item-header`, { hasText: 'Step 1' }).count())) throw new Error('the compare step doesn’t list the steps');
     await page.screenshot({ path: path.join(OUT, '58d-merge-with-card.png') });
     await page.locator(`${POP} .navbar a`, { hasText: 'Merge' }).tap(); await page.waitForTimeout(1400);
     const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
@@ -2972,6 +2979,20 @@ async function swipeLeft(ctx, page, locator) {
     if (title !== 'Corn pudding') throw new Error(`after merging, the page shows "${title}"`);
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
     if (await page.locator(`${CUR} .ck-card`, { hasText: /Grandma’s corn pudding/i }).count()) throw new Error('the merged copy is still in Recipes');
+  });
+  await step('58e-merge-undo', async () => {
+    // a fresh demo: merge the copy into Corn pudding again, then Undo puts both back
+    await page.goto(`${BASE}?dupes`); await page.waitForTimeout(1500);
+    await page.locator(`${CUR} .ck-card`, { hasText: /Grandma’s corn pudding/i }).tap(); await page.waitForTimeout(1000);
+    await moreRows();
+    await page.locator(MENU_ROW, { hasText: 'Merge With…' }).tap(); await page.waitForTimeout(1000);
+    await page.locator('.popup.modal-in.ck-picker-popup .ck-picker-list li').first().locator('label').tap(); await page.waitForTimeout(1400);
+    await page.locator('.popup.modal-in.ck-merge-popup .navbar a', { hasText: 'Merge' }).tap(); await page.waitForTimeout(1000);
+    await page.locator('.toast.modal-in .toast-button', { hasText: 'Undo' }).tap(); await page.waitForTimeout(1500);
+    await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
+    for (const name of [/Grandma’s corn pudding/i, /^Corn pudding/i]) {
+      if ((await page.locator(`${CUR} .ck-card-title`, { hasText: name }).count()) !== 1) throw new Error(`after Undo, ${name} isn’t in Recipes once`);
+    }
   });
 
   // ── Smart cookbooks (issue #69, steps 3–4), from a fresh start: the demo's Meat and poultry is smart ──

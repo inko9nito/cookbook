@@ -2016,3 +2016,9 @@ html.ios .popover.ck-menu .ck-menu-title { padding: 12px 16px 8px; font-size: 13
    side by side under it */
 .block.ck-dup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .block-footer.ck-dup-about { margin-top: 12px; }
+/* #58: the compare step: what only one recipe has, and where it goes (a muted line under its title) */
+.block-title.ck-dup-only { white-space: normal; }
+.block-title.ck-dup-only .ck-dup-fate { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ck-muted); }
+.list.ck-dup-diff .item-title { white-space: normal; font-size: 15px; }
+.list.ck-dup-diff .item-header { font-size: 12px; color: var(--ck-muted); }
+.block-footer.ck-dup-same { margin-top: 16px; }

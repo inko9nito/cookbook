@@ -95,10 +95,59 @@ const fullness = (r: Recipe) =>
 export const bestOf = (rs: Recipe[]): Recipe =>
   [...rs].sort((a, b) => fullness(b) - fullness(a) || b.timesMade - a.timesMade || a.createdAt.localeCompare(b.createdAt))[0];
 
+/** A step as compared, like an ingredient line. */
+const stepKey = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const notesKey = (notes: string) => stepKey(notes);
+
 /**
- * The kept recipe with what the others add: their tags, a type, photos, notes, source and link where it has none, the
- * times made added up, the best rating, the earliest date added, the latest made, and Prepear's ids (so importing again
- * still skips them).
+ * What a recipe has that the others don't (the compare step before merging, and what goes into the kept one's notes):
+ * its ingredient lines and steps that aren't in any of them, compared as written but without case, punctuation or
+ * order, and its notes when theirs aren't the same. Group headers aren't compared. A step is numbered as in its recipe.
+ */
+export type Only = { ingredients: string[]; steps: { n: number; text: string }[]; notes: string };
+export function onlyIn(r: Recipe, others: Recipe[]): Only {
+  const lines = new Set(others.flatMap((o) => o.ingredients.filter((i) => i.kind !== 'header').map(lineKey)));
+  const steps = new Set(others.flatMap((o) => o.steps.filter((t) => t.kind !== 'header').map((t) => stepKey(t.text))));
+  const notes = new Set(others.map((o) => notesKey(o.notes)));
+  return {
+    ingredients: r.ingredients.filter((i) => i.kind !== 'header' && lineKey(i) && !lines.has(lineKey(i))).map((i) => i.raw ?? formatIngredient(i)),
+    steps: r.steps
+      .filter((t) => t.kind !== 'header')
+      .map((t, n) => ({ n: n + 1, text: t.text.trim() }))
+      .filter((t) => t.text && !steps.has(stepKey(t.text))),
+    notes: r.notes.trim() && !notes.has(notesKey(r.notes)) ? r.notes.trim() : '',
+  };
+}
+export const differs = (d: Only) => d.ingredients.length + d.steps.length > 0 || !!d.notes;
+
+/**
+ * The kept recipe's notes with what each other one has that it doesn't, so nothing is lost silently: another's notes
+ * alone (the kept one has none) come as they are; ingredient lines or steps it doesn't have come under "From “Name”".
+ */
+function mergedNotes(keep: Recipe, others: Recipe[]): string {
+  const parts = [keep.notes.trim()];
+  others.forEach((o, i) => {
+    const d = onlyIn(o, [keep, ...others.slice(0, i)]);
+    if (!d.ingredients.length && !d.steps.length) {
+      if (d.notes) parts.push(parts.some(Boolean) ? `From “${o.title}”:\n${d.notes}` : d.notes);
+      return;
+    }
+    parts.push(
+      [
+        `From “${o.title}” (merged):`,
+        ...(d.ingredients.length ? ['Ingredients', ...d.ingredients.map((t) => `• ${t}`)] : []),
+        ...(d.steps.length ? ['Directions', ...d.steps.map((t) => `${t.n}. ${t.text}`)] : []),
+        ...(d.notes ? ['Notes', d.notes] : []),
+      ].join('\n'),
+    );
+  });
+  return parts.filter(Boolean).join('\n\n').slice(0, 20000);
+}
+
+/**
+ * The kept recipe with what the others add: their tags, a type, photos, source and link where it has none, what only
+ * they have in its notes, the times made added up, the best rating, the earliest date added, the latest made, and
+ * Prepear's ids (so importing again still skips them).
  */
 export function mergedRecipe(keep: Recipe, others: Recipe[]): Recipe {
   const all = [keep, ...others];
@@ -110,7 +159,7 @@ export function mergedRecipe(keep: Recipe, others: Recipe[]): Recipe {
     tags: [...new Set(all.flatMap((r) => r.tags))].slice(0, 60),
     type: keep.type ?? first((r) => r.type),
     photos: keep.photos.length ? keep.photos : (first((r) => (r.photos.length ? r.photos : null)) ?? []),
-    notes: keep.notes.trim() ? keep.notes : (first((r) => r.notes.trim() && r.notes) ?? ''),
+    notes: mergedNotes(keep, others),
     source: keep.source || (first((r) => r.source) ?? ''),
     sourceUrl: keep.sourceUrl || first((r) => r.sourceUrl),
     timesMade: all.reduce((n, r) => n + r.timesMade, 0),

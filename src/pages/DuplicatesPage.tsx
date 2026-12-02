@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Page, Navbar, Block, BlockTitle, BlockFooter, Button, f7 } from 'framework7-react';
+import { Page, Navbar, Block, BlockTitle, BlockFooter, Button } from 'framework7-react';
 import { CopyCheck } from 'lucide-react';
 import { useStore } from '../data/store';
 import { bestOf, duplicateGroups, pairKey, type DuplicateGroup } from '../lib/duplicates';
-import { MergeRows, WHY, useMergeRecipes } from '../components/MergeRecipes';
+import { MergePopup, MergeRows, WHY, useMergeRecipes } from '../components/MergeRecipes';
 import { say } from '../components/ui/toast';
 
 /**
@@ -21,15 +21,8 @@ export default function DuplicatesPage() {
   const [kept, setKept] = useState<Record<string, string>>({});
   const keepOf = (g: DuplicateGroup) => g.recipes.find((r) => r.id === kept[g.key]) ?? bestOf(g.recipes);
 
-  const merge = (g: DuplicateGroup) => {
-    const keep = keepOf(g);
-    const others = g.recipes.filter((r) => r.id !== keep.id);
-    const text =
-      others.length === 1
-        ? `“${keep.title}” is kept, with the other one’s tags, times made and cookbooks; the other one is deleted.`
-        : `“${keep.title}” is kept, with the others’ tags, times made and cookbooks; the other ${others.length} are deleted.`;
-    f7.dialog.confirm(text, 'Merge Recipes', () => mergeRecipes(keep, others));
-  };
+  // Merge opens the compare step (the same popup as a recipe's Merge With…), whose Merge merges
+  const [merging, setMerging] = useState<DuplicateGroup | null>(null);
 
   const keepAll = (g: DuplicateGroup) => {
     const pairs = g.recipes.flatMap((a, i) => g.recipes.slice(i + 1).map((b) => pairKey(a.id, b.id)));
@@ -50,7 +43,7 @@ export default function DuplicatesPage() {
         </div>
       ) : (
         <BlockFooter key="about" className="ck-dup-about">
-          Pick the one to keep. Merge keeps it with the others’ tags, times made and cookbooks, and deletes the others.
+          Pick the one to keep. Merge shows what’s different before it merges.
         </BlockFooter>
       )}
       {groups.flatMap((g) => {
@@ -61,7 +54,7 @@ export default function DuplicatesPage() {
           </BlockTitle>,
           <MergeRows key={`${g.key}:list`} name={`dup-${g.key}`} recipes={g.recipes} keepId={keep.id} onKeep={(id) => setKept((k) => ({ ...k, [g.key]: id }))} />,
           <Block key={`${g.key}:actions`} className="ck-dup-actions">
-            <Button round fill className="ck-main" onClick={() => merge(g)}>
+            <Button round fill className="ck-main" onClick={() => setMerging(g)}>
               Merge
             </Button>
             <Button round className="ck-soft" onClick={() => keepAll(g)}>
@@ -70,6 +63,20 @@ export default function DuplicatesPage() {
           </Block>,
         ];
       })}
+      <MergePopup
+        key="merge"
+        recipes={merging?.recipes ?? null}
+        keepId={merging ? keepOf(merging).id : undefined}
+        onClosed={(keep) => {
+          const g = merging;
+          setMerging(null);
+          if (keep && g)
+            mergeRecipes(
+              keep,
+              g.recipes.filter((r) => r.id !== keep.id),
+            );
+        }}
+      />
     </Page>
   );
 }

@@ -2826,12 +2826,15 @@ async function swipeLeft(ctx, page, locator) {
   await step('69b2-smart-filter-page', async () => {
     await openFilter('Total time');
     const choices = await page.locator(`${FPAGE} .ck-choices li .item-title`).allTextContents();
-    if (choices.map((c) => c.trim()).join('|') !== '15 min or less|30 min or less|45 min or less|1 hr or less|2 hr or less') throw new Error(`Total time offers ${choices.join(', ')}`);
-    if ((await page.locator(`${FPAGE} .ck-choices li .item-after`).count()) !== 5) throw new Error('the choices don’t say how many recipes each matches');
-    if (!(await page.locator(`${FPAGE} .navbar .ck-smart-any-on`).count())) throw new Error('Any isn’t ticked with nothing picked');
+    // Any is the first choice, ticked while nothing is picked (the user: Any in the corner, where Done goes, cleared their picks)
+    if (choices.map((c) => c.trim()).join('|') !== 'Any|15 min or less|30 min or less|45 min or less|1 hr or less|2 hr or less') throw new Error(`Total time offers ${choices.join(', ')}`);
+    if ((await page.locator(`${FPAGE} .ck-choices li .item-after`).count()) !== 6) throw new Error('the choices don’t say how many recipes each matches');
+    if ((await picked()).join() !== 'Any') throw new Error(`with nothing picked, the ticked choice is ${await picked()}`);
     await choose('45 min or less');
-    if ((await picked()).join() !== '45 min or less' || (await page.locator(`${FPAGE} .navbar .ck-smart-any-on`).count())) throw new Error(`picked: ${await picked()}`);
-    await backToFilters();
+    if ((await picked()).join() !== '45 min or less') throw new Error(`picked: ${await picked()}`);
+    // Done in the corner goes back with the pick
+    if ((await page.locator(`${FPAGE} .navbar .right .ck-nav-primary`).textContent()).trim() !== 'Done') throw new Error('the rule page has no Done in the corner');
+    await page.locator(`${FPAGE} .navbar .right .ck-nav-primary`).tap(); await page.waitForTimeout(900);
     if (!(await filterRows()).includes('Total time:45 min or less')) throw new Error(`the row reads ${(await filterRows()).join(', ')}`);
     if ((await filtersCount()) !== '3 recipes now' || (await page.locator(`${FPAGE} .ck-smart-tile`).count()) !== 3) throw new Error(`at most 45 minutes, the count reads "${await filtersCount()}"`);
   });
@@ -2865,11 +2868,11 @@ async function swipeLeft(ctx, page, locator) {
     await choose('Holiday'); await choose('Holiday');
     await backToFilters();
     if (!(await filterRows()).includes('Tags:Dinner, not Holiday')) throw new Error(`the Tags row reads ${(await filterRows()).join(', ')}`);
-    // Any in the bar (Tomato) clears it and goes back
+    // the Any choice clears them, staying on the page; Done goes back
     await openFilter('Tags');
-    const color = await page.locator(`${FPAGE} .navbar .ck-smart-any`).evaluate((e) => getComputedStyle(e).color);
-    if (color !== 'rgb(196, 66, 28)') throw new Error(`Any is ${color}, not Tomato ink`);
-    await page.locator(`${FPAGE} .navbar .ck-smart-any`).tap(); await page.waitForTimeout(900);
+    await page.locator(`${FPAGE} .ck-choices li`).first().locator('.item-link').tap(); await page.waitForTimeout(400);
+    if ((await picked()).join() !== 'Any') throw new Error(`after Any, picked: ${await picked()}`);
+    await page.locator(`${FPAGE} .navbar .right .ck-nav-primary`).tap(); await page.waitForTimeout(900);
     if (!(await filterRows()).includes('Tags:Any')) throw new Error('Any doesn’t clear the tags');
     // a name with some words and not others
     await openFilter('Name');
@@ -2878,7 +2881,10 @@ async function swipeLeft(ctx, page, locator) {
     await backToFilters();
     if (!(await filterRows()).includes('Name:“chicken”, not “zucchini”')) throw new Error(`the Name row reads ${(await filterRows()).join(', ')}`);
     await openFilter('Name');
-    await page.locator(`${FPAGE} .navbar .ck-smart-any`).tap(); await page.waitForTimeout(900);
+    await page.locator(`${FPAGE} input`).nth(0).fill('');
+    await page.locator(`${FPAGE} input`).nth(1).fill(''); await page.waitForTimeout(300);
+    await backToFilters();
+    if (!(await filterRows()).includes('Name:Any')) throw new Error('emptied, the Name row doesn’t read Any');
   });
   await step('69d-smart-filters-saved', async () => {
     await filtersDone().tap(); await page.waitForTimeout(1200);

@@ -144,7 +144,7 @@ const nextOf = (state: InOut): InOut => (state === null ? 'in' : state === 'in' 
  * A choice on a rule's page: its name (an icon before it for a type), how many recipes it matches, ✓ when it's in, ⊘
  * when it's left out. A function, not a component: Framework7's List only lays out its own ListItems as rows.
  */
-function choice({ key, label, count, state, icon: Icon, onClick }: { key: string; label: string; count: number; state: InOut; icon?: ReturnType<typeof typeIcon>; onClick: () => void }) {
+function choice({ key, label, count, state, icon: Icon, iconSpace, onClick }: { key: string; label: string; count: number; state: InOut; icon?: ReturnType<typeof typeIcon>; iconSpace?: boolean; onClick: () => void }) {
   return (
     <ListItem key={key} link="#" noChevron title={label} after={String(count)} className={`ck-choice${state ? ` ck-choice-is-${state}` : ''}`} onClick={onClick}>
       <span slot="media" className="ck-choice-media">
@@ -155,7 +155,7 @@ function choice({ key, label, count, state, icon: Icon, onClick }: { key: string
         ) : (
           <span className="ck-choice-space" />
         )}
-        {Icon && <Icon size={18} strokeWidth={1.75} className="ck-icon" aria-hidden="true" />}
+        {Icon ? <Icon size={18} strokeWidth={1.75} className="ck-icon" aria-hidden="true" /> : iconSpace && <span className="ck-choice-space" />}
       </span>
     </ListItem>
   );
@@ -170,8 +170,9 @@ const IN_OUT = {
 
 /**
  * A rule's page, slid in from its row (the user's direction, from their recording of a shop's Filter screen): the
- * rule's name with a back arrow, Any at the right (clears it and goes back; ✓ while it's Any), then its choices as one
- * list, each with how many recipes it matches: every rule the same way. Type, Tags and Source take some in and leave
+ * rule's name with a back arrow and Done at the right (where Done always is: the user picked three types and reached
+ * there to confirm; Any there cleared them), then its choices as one list, Any first (✓ while nothing's picked; tapping
+ * it clears the rule), each with how many recipes it matches: every rule the same way. Type, Tags and Source take some in and leave
  * some out (the user: "it can have these words but not these"): a tap puts a choice in (✓), the next leaves it out
  * (⊘), the next clears it, and a line under the list says so. Tags adds Match Any / All and a search field, Source a
  * search field; Name is words typed, the ones it has and the ones it doesn't.
@@ -182,6 +183,9 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
   const [query, setQuery] = useState('');
   const count = (patch: Partial<Smart>) => s.recipes.filter((r) => matches(r, { ...emptySmart(), ...patch }, s.types)).length;
   const isAny = !FIELDS.find((x) => x.field === field)!.text(s.smart, s.types);
+  // the first choice: the rule cleared (every recipe), ✓ while it is
+  // (on Type, where the choices have icons, its name lines up with theirs)
+  const anyRow = choice({ key: '(any)', label: 'Any', count: s.recipes.length, state: isAny ? 'in' : null, iconSpace: field === 'type', onClick: () => s.set(ANY[field]) });
   const hint = (
     <BlockFooter key="hint" className="ck-choices-hint">
       Tap once to take it in, again to leave it out.
@@ -242,6 +246,7 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
         </Block>
       ),
       <List key="choices" strongIos insetIos dividersIos className="ck-choices">
+        {!query && anyRow}
         {rows.map((row) => choice({ key: row.value, label: row.label, count: row.n, state: stateOf(row.value), icon: row.icon, onClick: () => tap(row.value) }))}
       </List>,
       rows.length > 0 && hint,
@@ -288,6 +293,7 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
           : (['never', 1, 3, 5] as const).map((m) => ({ label: ROW_TEXT.made({ ...emptySmart(), made: m }), patch: { made: m }, on: s.smart.made === m }));
     body = (
       <List key="choices" strongIos insetIos dividersIos className="ck-choices">
+        {anyRow}
         {choices.map((c) => choice({ key: c.label, label: c.label, count: count(c.patch), state: c.on ? 'in' : null, onClick: () => s.set(c.on ? ANY[field] : c.patch) }))}
       </List>
     );
@@ -299,16 +305,9 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
         <NavLeft backLink="Back" />
         <NavTitle>{labelOf(field)}</NavTitle>
         <NavRight>
-          {/* Any: this rule cleared, ✓ while it is (the recording's ✓ All); Tomato text, as Show all on the type sheet */}
-          <Link
-            className={`ck-smart-any${isAny ? ' ck-smart-any-on' : ''}`}
-            onClick={() => {
-              s.set(ANY[field]);
-              f7router?.back();
-            }}
-          >
-            {isAny && <Check size={16} strokeWidth={2.5} aria-hidden="true" />}
-            Any
+          {/* the choices count as they're tapped; Done goes back with them, as the back arrow does */}
+          <Link className="ck-nav-primary" onClick={() => f7router?.back()}>
+            Done
           </Link>
         </NavRight>
       </Navbar>

@@ -917,14 +917,12 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 .list.ck-smart-rows .ck-smart-row-set .item-after { color: var(--ck-fg); }
 .list.ck-smart-clear { margin-top: 12px; }
 /* a filter's page (slid in from its row): its choices as one list, ✓ (Tomato ink) on the left of the picked ones, a
-   type's icon after it, how many recipes each matches on the right; Any in the bar with ✓ while nothing is picked */
+   type's icon after it, how many recipes each matches on the right; Any the first choice, ✓ while nothing is picked */
 .list.ck-choices .ck-choice-media { display: inline-flex; align-items: center; gap: 10px; }
 .list.ck-choices .ck-choice-check { color: var(--ck-accent-ink); }
 .list.ck-choices .ck-choice-space { display: inline-block; width: 18px; }
 .list.ck-choices .ck-choice-media .ck-icon { color: var(--ck-fg2); }
 .list.ck-choices .item-after { color: var(--ck-fg2); }
-/* Any in a rule page's bar: Tomato ink text with no pill, as Show all on the type sheet, with room around its words */
-html.ios .navbar .right .link.ck-smart-any { gap: 4px; padding: 0 16px; background-color: transparent; color: var(--ck-accent-ink); }
 .list.ck-choices .ck-choice-out { color: var(--ck-error); }
 /* "Match" before a switch (Match All rules / Any rule, Match Any / All tags) */
 .ck-smart-match-label { font-size: 15px; color: var(--ck-fg2); }

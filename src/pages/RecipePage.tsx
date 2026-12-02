@@ -5,7 +5,7 @@ import {
 } from 'framework7-react';
 import {
   BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, Star, ChevronDown, ChevronRight, ExternalLink,
-  Pencil, BookPlus, CalendarPlus, ShoppingCart, Share, Copy, Trash2, PenLine, RefreshCw, Play,
+  Pencil, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Trash2, PenLine, RefreshCw, Play,
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import ScaleSheet from '../components/ScaleSheet';
@@ -16,7 +16,7 @@ import { useAccount, useCookbooks, usePlanner, useStore } from '../data/store';
 import { showInPlanner } from '../data/plannerNav';
 import { busyDays, mealName, MEALS, mediumDate, plan, today, upcomingDaysOf, type Day, type Meal } from '../lib/planner';
 import { pickDay } from '../components/ui/pickDay';
-import { colorOf, placesOfRecipe } from '../lib/cookbook';
+import { colorOf, cookbookRecipeIds, placesOfRecipe, withoutRecipe, type Cookbook } from '../lib/cookbook';
 import { titleCase, linkedRecipe, newId, usedIn, isBookmark, isVideoLink, typeOf, type Ingredient } from '../lib/recipe';
 import { friendly } from '../lib/ingredients';
 import { footerText, type UnitPicks } from '../components/ui/ingredientLine';
@@ -101,7 +101,7 @@ const siteOf = (url: string) => {
  */
 export default function RecipePage({ f7route, f7router }: Props) {
   const { recipes, deleteRecipe, settings, changeSettings } = useStore();
-  const { cookbooks } = useCookbooks();
+  const { cookbooks, saveCookbook } = useCookbooks();
   const { planned, savePlanned } = usePlanner();
   const recipe = recipes.find((r) => r.id === f7route?.params.id);
   const cook = useCook();
@@ -142,6 +142,13 @@ export default function RecipePage({ f7route, f7router }: Props) {
 
   const soon = (what: string) => tell(`${what} comes in a later phase`, 1500);
   const places = placesOfRecipe(cookbooks, recipe.id);
+  // issue #184: opened from a cookbook it's in (?cookbook=<id>), its ⋯ can take it out of that cookbook. A smart cookbook
+  // fills itself, so not from one of those.
+  const fromBook = cookbooks.find((c) => c.id === f7route?.query?.cookbook && !c.smart && cookbookRecipeIds(c).includes(recipe.id));
+  const removeFromBook = (c: Cookbook) => {
+    saveCookbook(withoutRecipe(c, recipe.id));
+    say(`Removed from “${c.name}”`, { undo: () => saveCookbook(c) });
+  };
   // issue #62: the days it's planned for, from today on
   const planDays = upcomingDaysOf(planned, recipe.id, today());
   // Add to Planner: a day, then which meal (Framework7 action sheets). The servings shown now go with it (issue #67), so
@@ -459,6 +466,8 @@ export default function RecipePage({ f7route, f7router }: Props) {
             { label: 'Share', icon: Share, onClick: () => soon('Sharing') },
           ],
           [
+            // with Delete, as iOS Photos puts Remove from Album: it takes the recipe out of something (it stays in Recipes)
+            fromBook && { label: 'Remove from Cookbook', icon: BookMinus, danger: true, onClick: () => removeFromBook(fromBook) },
             {
               label: 'Delete',
               icon: Trash2,

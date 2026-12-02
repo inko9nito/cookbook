@@ -2772,6 +2772,55 @@ async function swipeLeft(ctx, page, locator) {
     if (seen2.some((x) => !x.startsWith('Section 1') || !x.endsWith('|true'))) throw new Error(`while saving, the new section's page showed ${JSON.stringify([...new Set(seen2)])}`);
   });
 
+  // Issue #184: a recipe opened from a cookbook can be taken out of it from its ⋯ (Remove from Cookbook, with Delete),
+  // with Undo; opened from Recipes or a smart cookbook, there's no such row
+  const moreRows = async () => {
+    await page.locator(`${CUR} > .navbar a[aria-label="More actions"]`).tap(); await page.waitForTimeout(700);
+    return (await page.locator(MENU_ROW).allTextContents()).map((t) => t.trim());
+  };
+  const tilesIn = () => page.locator(`${CUR} .ck-card .ck-card-title`).allTextContents();
+  await step('184a-remove-from-cookbook', async () => {
+    await page.goto(BASE); await page.waitForTimeout(1200);
+    await page.locator('.tabbar a[aria-label="Cookbooks"]').tap(); await page.waitForTimeout(900);
+    await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Grilling' }).tap(); await page.waitForTimeout(1000);
+    const before = await tilesIn();
+    await page.locator(`${CUR} .ck-card`).first().tap(); await page.waitForTimeout(1000);
+    const rows = await moreRows();
+    if (rows.slice(-2).join('|') !== 'Remove from Cookbook|Delete') throw new Error(`the recipe's ⋯ ends ${JSON.stringify(rows.slice(-3))}, not Remove from Cookbook then Delete`);
+    if (!(await page.locator(`${MENU_ROW}.ck-menu-danger`, { hasText: 'Remove from Cookbook' }).count())) throw new Error('Remove from Cookbook isn’t red like Delete');
+    await page.screenshot({ path: path.join(OUT, '184a-remove-from-cookbook-menu.png') });
+    await page.locator(MENU_ROW, { hasText: 'Remove from Cookbook' }).tap(); await page.waitForTimeout(700);
+    const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
+    if (said !== 'Removed from “Grilling”Undo' && said !== 'Removed from “Grilling”') throw new Error(`the toast says "${said}"`);
+    if (!(await page.locator('.toast.modal-in .toast-button').count())) throw new Error('the toast has no Undo');
+    await page.screenshot({ path: path.join(OUT, '184a2-removed-toast.png') });
+    // Undo puts it back: the row is offered again
+    await page.locator('.toast.modal-in .toast-button').tap(); await page.waitForTimeout(700);
+    if (!(await moreRows()).includes('Remove from Cookbook')) throw new Error('after Undo the recipe isn’t in Grilling again');
+    // taken out for good: the row goes, and back in the cookbook its tile is gone
+    await page.locator(MENU_ROW, { hasText: 'Remove from Cookbook' }).tap(); await page.waitForTimeout(700);
+    await page.waitForFunction(() => !document.querySelector('.toast.modal-in, .toast.modal-out'), null, { timeout: 6000 }).catch(() => {});
+    const title = (await page.locator(`${CUR} h1`).first().textContent()).trim();
+    if ((await moreRows()).includes('Remove from Cookbook')) throw new Error('Remove from Cookbook is still offered once it’s out');
+    await closeMenu();
+    await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
+    const after = await tilesIn();
+    if (after.includes(title) || after.length !== before.length - 1) throw new Error(`Grilling shows ${JSON.stringify(after)} after taking out "${title}" (was ${JSON.stringify(before)})`);
+  });
+  await step('184b-no-remove-elsewhere', async () => {
+    // from Recipes
+    await page.locator('.tabbar a[aria-label="Recipes"]').tap(); await page.waitForTimeout(800);
+    await page.locator(`${CUR} .ck-card`).first().tap(); await page.waitForTimeout(1000);
+    if ((await moreRows()).includes('Remove from Cookbook')) throw new Error('a recipe opened from Recipes offers Remove from Cookbook');
+    await closeMenu();
+    // from a smart cookbook: it fills itself
+    await page.locator('.tabbar a[aria-label="Cookbooks"]').tap(); await page.waitForTimeout(900);
+    await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Meat and poultry' }).tap(); await page.waitForTimeout(1000);
+    await page.locator(`${CUR} .ck-card`).first().tap(); await page.waitForTimeout(1000);
+    if ((await moreRows()).includes('Remove from Cookbook')) throw new Error('a recipe opened from a smart cookbook offers Remove from Cookbook');
+    await closeMenu();
+  });
+
   // ── Smart cookbooks (issue #69, steps 3–4), from a fresh start: the demo's Meat and poultry is smart ──
   // the filters screen is a View inside its popup: the rows, then a page per filter slid in from its row
   const FILTERS = '.popup.modal-in.ck-smart-popup';

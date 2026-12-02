@@ -8,12 +8,12 @@ import { photoStyle } from './photo';
  * stars once rated. No source (#14 feedback: not needed on a card; the recipe page shows it).
  * Shown two to a row on the Recipes screen. No shadow: the white card on the grey page is enough.
  */
-export default function RecipeCard({ recipe }: { recipe: Recipe }) {
+export default function RecipeCard({ recipe, cookbookId }: { recipe: Recipe; /** shown in this cookbook: its page can take it out (issue #184) */ cookbookId?: string }) {
   // issue #153: a recipe that's only a link so far has a small badge on its photo: a link, or play for a video
   const video = isVideoLink(recipe.sourceUrl);
   const badge = isBookmark(recipe) ? (video ? Play : Link2) : null;
   return (
-    <Link href={`/recipe/${recipe.id}/`} noLinkClass className="ck-card">
+    <Link href={`/recipe/${recipe.id}/${cookbookId ? `?cookbook=${cookbookId}` : ''}`} noLinkClass className="ck-card">
       {coverPhoto(recipe) ? (
         <span className="ck-card-photo ck-photo" style={photoStyle(coverPhoto(recipe))} aria-hidden="true" />
       ) : (

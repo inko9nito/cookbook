@@ -1,33 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Page, Navbar, List, ListItem, Block, BlockTitle, BlockFooter, Button, f7 } from 'framework7-react';
-import { ChefHat, CopyCheck } from 'lucide-react';
-import { useCookbooks, useGroceries, usePlanner, useStore } from '../data/store';
-import { bestOf, duplicateGroups, mergePlan, pairKey, type DuplicateGroup, type Why } from '../lib/duplicates';
-import { coverPhoto, type Recipe } from '../lib/recipe';
-import { photoStyle } from '../components/ui/photo';
+import { Page, Navbar, Block, BlockTitle, BlockFooter, Button, f7 } from 'framework7-react';
+import { CopyCheck } from 'lucide-react';
+import { useStore } from '../data/store';
+import { bestOf, duplicateGroups, pairKey, type DuplicateGroup } from '../lib/duplicates';
+import { MergeRows, WHY, useMergeRecipes } from '../components/MergeRecipes';
 import { say } from '../components/ui/toast';
-
-const WHY: Record<Why, string> = { name: 'Same name', link: 'Same link', ingredients: 'Same ingredients' };
-
-/** "Nov 2", or "Nov 2, 2025" from another year */
-const added = (iso: string) => {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
-};
-
-/** "NYT Cooking · 12 ingredients · Made 3× · Added Nov 2": enough to tell them apart */
-function details(r: Recipe): string {
-  const n = r.ingredients.filter((i) => i.kind !== 'header').length;
-  return [
-    r.source || (r.sourceUrl ? 'Link' : ''),
-    `${n} ${n === 1 ? 'ingredient' : 'ingredients'}`,
-    r.timesMade ? `Made ${r.timesMade}×` : '',
-    r.createdAt ? `Added ${added(r.createdAt)}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
 
 /**
  * Issue #58: Settings → Duplicates, recipes that look like the same recipe twice (the same name, the same link, or most
@@ -37,10 +14,8 @@ function details(r: Recipe): string {
  * **Keep Both** says they aren't the same (kept in settings, so they aren't shown again).
  */
 export default function DuplicatesPage() {
-  const { recipes, settings, saveRecipe, deleteRecipe, changeSettings } = useStore();
-  const { cookbooks, saveCookbook } = useCookbooks();
-  const { planned, savePlanned } = usePlanner();
-  const { items, changeGroceries } = useGroceries();
+  const { recipes, settings, changeSettings } = useStore();
+  const mergeRecipes = useMergeRecipes();
   const groups = useMemo(() => duplicateGroups(recipes, settings.notDuplicates), [recipes, settings.notDuplicates]);
   // the one to keep in each group (by its key), when not the most complete
   const [kept, setKept] = useState<Record<string, string>>({});
@@ -53,16 +28,7 @@ export default function DuplicatesPage() {
       others.length === 1
         ? `“${keep.title}” is kept, with the other one’s tags, times made and cookbooks; the other one is deleted.`
         : `“${keep.title}” is kept, with the others’ tags, times made and cookbooks; the other ${others.length} are deleted.`;
-    f7.dialog.confirm(text, 'Merge Recipes', () => {
-      const plan = mergePlan(keep, others, { recipes, cookbooks, planned, groceries: items });
-      saveRecipe(plan.recipe);
-      plan.linking.forEach(saveRecipe);
-      plan.cookbooks.forEach(saveCookbook);
-      plan.planned.forEach(savePlanned);
-      if (plan.groceries.length) changeGroceries(plan.groceries);
-      plan.deleteIds.forEach(deleteRecipe);
-      say(`Merged into “${keep.title}”`);
-    });
+    f7.dialog.confirm(text, 'Merge Recipes', () => mergeRecipes(keep, others));
   };
 
   const keepAll = (g: DuplicateGroup) => {
@@ -93,27 +59,7 @@ export default function DuplicatesPage() {
           <BlockTitle key={`${g.key}:why`} className="ck-dup-why">
             {WHY[g.why]}
           </BlockTitle>,
-          <List key={`${g.key}:list`} strongIos insetIos dividersIos className="ck-convert-list ck-picker-list ck-dup-list">
-            {g.recipes.map((r) => {
-              const cover = coverPhoto(r);
-              return (
-                <ListItem
-                  key={r.id}
-                  radio
-                  radioIcon="end"
-                  name={`dup-${g.key}`}
-                  checked={r.id === keep.id}
-                  onChange={() => setKept((k) => ({ ...k, [g.key]: r.id }))}
-                  title={r.title}
-                  footer={details(r)}
-                >
-                  <span slot="media" className={`ck-picker-thumb ck-photo${cover ? '' : ' ck-photo-empty'}`} style={photoStyle(cover)} aria-hidden="true">
-                    {!cover && <ChefHat size={16} strokeWidth={1.5} />}
-                  </span>
-                </ListItem>
-              );
-            })}
-          </List>,
+          <MergeRows key={`${g.key}:list`} name={`dup-${g.key}`} recipes={g.recipes} keepId={keep.id} onKeep={(id) => setKept((k) => ({ ...k, [g.key]: id }))} />,
           <Block key={`${g.key}:actions`} className="ck-dup-actions">
             <Button round fill className="ck-main" onClick={() => merge(g)}>
               Merge

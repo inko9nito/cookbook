@@ -5,20 +5,23 @@ import {
 } from 'framework7-react';
 import {
   BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, Star, ChevronDown, ChevronRight, ExternalLink,
-  Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Trash2, PenLine, RefreshCw, Play,
+  Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Merge, Trash2, PenLine, RefreshCw, Play,
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
 import AddToCookbookPopup from '../components/AddToCookbookPopup';
 import TypeTagsPopup from '../components/TypeTagsPopup';
+import RecipePickerPopup from '../components/RecipePickerPopup';
+import { MergePopup, WHY, details, useMergeRecipes } from '../components/MergeRecipes';
+import { sameRecipe } from '../lib/duplicates';
 import { AddRecipePopup } from '../components/AddGroceriesPopup';
 import { useAccount, useCookbooks, usePlanner, useStore } from '../data/store';
 import { showInPlanner } from '../data/plannerNav';
 import { busyDays, mealName, MEALS, mediumDate, plan, today, upcomingDaysOf, type Day, type Meal } from '../lib/planner';
 import { pickDay } from '../components/ui/pickDay';
 import { colorOf, cookbookRecipeIds, placesOfRecipe, withoutRecipe, type Cookbook } from '../lib/cookbook';
-import { titleCase, linkedRecipe, newId, usedIn, isBookmark, isVideoLink, typeOf, type Ingredient } from '../lib/recipe';
+import { titleCase, linkedRecipe, newId, usedIn, isBookmark, isVideoLink, typeOf, type Ingredient, type Recipe } from '../lib/recipe';
 import { friendly } from '../lib/ingredients';
 import { footerText, type UnitPicks } from '../components/ui/ingredientLine';
 import { ConvertibleAmount, toggleTarget, withPick, type ConvertTarget } from '../components/UnitChoices';
@@ -79,7 +82,7 @@ const deleteText = (title: string, users: string[]) =>
 
 type Router = {
   back: (url?: string, options?: { force?: boolean }) => void;
-  navigate: (url: string, options?: { props?: Record<string, unknown> }) => void;
+  navigate: (url: string, options?: { props?: Record<string, unknown>; reloadCurrent?: boolean; animate?: boolean }) => void;
   history: string[];
   view: { el: HTMLElement };
 };
@@ -116,6 +119,11 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const [mealFor, setMealFor] = useState<Day | null>(null);
   const [addingToCookbook, setAddingToCookbook] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
+  // issue #58: Merge With…: picking the other recipe, then the two to merge
+  const [pickingMerge, setPickingMerge] = useState(false);
+  const [mergeWith, setMergeWith] = useState<string | null>(null);
+  const [mergePair, setMergePair] = useState<Recipe[] | null>(null);
+  const mergeRecipes = useMergeRecipes();
   const [addingToList, setAddingToList] = useState(false);
   const [fillOpen, setFillOpen] = useState(false);
   const { admin } = useAccount();
@@ -182,6 +190,12 @@ export default function RecipePage({ f7route, f7router }: Props) {
   };
   const showLabel = (tag: string) => showRecipes({ filterTags: [tag], filterType: null });
   const recipeType = typeOf(recipe, settings.recipeTypes);
+  // Merge With…: the recipes that look like this one first, then the rest A–Z
+  const mergeChoices = (() => {
+    const others = recipes.filter((r) => r.id !== recipe.id).sort((a, b) => a.title.localeCompare(b.title));
+    const alike = others.filter((r) => sameRecipe(recipe, r));
+    return [...alike, ...others.filter((r) => !alike.includes(r))];
+  })();
   const scaled = Math.abs(factor - 1) > 0.001;
   const servingsLabel = `${friendly(recipe.servings * factor)} servings`;
   let stepNo = 0;
@@ -429,6 +443,46 @@ export default function RecipePage({ f7route, f7router }: Props) {
 
       <AddToCookbookPopup opened={addingToCookbook} recipe={recipe} onClosed={() => setAddingToCookbook(false)} />
       <TypeTagsPopup key="type-tags" recipe={editingTags ? recipe : null} onClosed={() => setEditingTags(false)} />
+      {/* issue #58: Merge With…: the other recipe (the ones that look like the same recipe first), then which to keep */}
+      <RecipePickerPopup
+        key="merge-pick"
+        mode="one"
+        opened={pickingMerge}
+        title="Merge With"
+        recipes={mergeChoices}
+        footer={(r) => {
+          const why = sameRecipe(recipe, r);
+          return why ? `${WHY[why]} · ${details(r)}` : details(r);
+        }}
+        onPick={(id) => {
+          setMergeWith(id);
+          setPickingMerge(false);
+        }}
+        onClosed={() => {
+          setPickingMerge(false);
+          const other = recipes.find((r) => r.id === mergeWith);
+          setMergeWith(null);
+          if (other) setMergePair([recipe, other]);
+        }}
+      />
+      <MergePopup
+        key="merge"
+        recipes={mergePair}
+        onClosed={(keep) => {
+          const pair = mergePair;
+          setMergePair(null);
+          if (!keep || !pair) return;
+          // this page's recipe goes if the other one is kept: over to that one first
+          if (keep.id !== recipe.id) {
+            const book = f7route?.query?.cookbook;
+            f7router?.navigate(`/recipe/${keep.id}/${book ? `?cookbook=${book}` : ''}`, { reloadCurrent: true, animate: false });
+          }
+          mergeRecipes(
+            keep,
+            pair.filter((r) => r.id !== keep.id),
+          );
+        }}
+      />
       {/* issue #64: its ingredients onto the grocery list, at the servings shown */}
       <AddRecipePopup recipe={addingToList ? recipe : null} servings={Math.round(recipe.servings * factor * 100) / 100} onClosed={() => setAddingToList(false)} />
 
@@ -470,6 +524,8 @@ export default function RecipePage({ f7route, f7router }: Props) {
           ],
           [
             { label: 'Duplicate', icon: Copy, onClick: () => soon('Duplicating') },
+            // issue #58: a duplicate is usually noticed on its page
+            { label: 'Merge With…', icon: Merge, onClick: () => setPickingMerge(true) },
             { label: 'Share', icon: Share, onClick: () => soon('Sharing') },
           ],
           [

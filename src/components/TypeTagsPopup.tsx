@@ -3,7 +3,7 @@ import { Popup, Page, Navbar, NavLeft, NavTitle, NavRight, Link, Block, BlockTit
 import { useStore } from '../data/store';
 import { typeOf, type Recipe } from '../lib/recipe';
 import { typeIcon } from './ui/typeIcons';
-import { TypeTiles } from './TypeSheet';
+import { inlineIcon } from './ui/icons';
 import TagChips, { cleanTag } from './ui/TagChips';
 import { say } from './ui/toast';
 
@@ -12,7 +12,8 @@ type Props = { recipe: Recipe | null; onClosed: () => void };
 /**
  * Type and Tags (issue #189: changing them took opening the editor and scrolling down twice): one screen with both, from
  * a recipe's ⋯ or by holding its tile. A full-screen popup like Add to Cookbook (Cancel / Type and Tags / Done): the
- * types as tiles (tap the picked one again for none), then the tags as the editor's chips. Nothing changes until Done,
+ * types as chips with their icons, one picked (tap it again for none; the user's choice over the Type sheet's tiles), then
+ * the tags as the editor's chips. Nothing changes until Done,
  * which saves the recipe and says so.
  */
 export default function TypeTagsPopup({ recipe, onClosed }: Props) {
@@ -27,7 +28,6 @@ export default function TypeTagsPopup({ recipe, onClosed }: Props) {
     setRound((n) => n + 1);
   }, [recipe?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const allTags = useMemo(() => [...new Set(recipes.flatMap((r) => r.tags))], [recipes]);
-  const tiles = settings.recipeTypes.map((t) => ({ id: t.id, name: t.name, Icon: typeIcon(t) }));
 
   const done = () => {
     // the recipe as it is now (it may have changed since the popup opened), with a tag still being typed added
@@ -58,7 +58,26 @@ export default function TypeTagsPopup({ recipe, onClosed }: Props) {
         <BlockTitle key="type-title" medium>
           Type
         </BlockTitle>
-        <TypeTiles key="types" tiles={tiles} picked={type} onPick={(id) => setType(type === id ? null : id)} />
+        <Block key="types">
+          <div className="ck-chips ck-type-chips" role="radiogroup" aria-label="Type">
+            {settings.recipeTypes.map((t) => {
+              const Icon = typeIcon(t);
+              const on = type === t.id;
+              return (
+                <Link
+                  key={t.id}
+                  noLinkClass
+                  {...{ role: 'radio', 'aria-checked': on }}
+                  className={`chip ck-chip ck-type-chip${on ? ' ck-chip-on' : ''}`}
+                  onClick={() => setType(on ? null : t.id)}
+                >
+                  <Icon {...inlineIcon} aria-hidden="true" />
+                  <span className="chip-label">{t.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </Block>
         <BlockTitle key="tags-title" medium>
           Tags
         </BlockTitle>

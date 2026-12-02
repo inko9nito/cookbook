@@ -685,7 +685,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator('.navbar a[aria-label="More actions"]:visible').first().tap(); await page.waitForTimeout(500);
     // #39: the user's order and words, in four groups with a thick band between them
     const groups = await page.locator('.popover.modal-in .ck-menu-list').evaluateAll((ls) => ls.map((l) => [...l.querySelectorAll('.item-title')].map((t) => t.textContent).join('|')));
-    if (groups.join(' / ') !== 'Edit|Type and Tags / Add to Cookbook|Add to Planner|Add to Grocery List / Duplicate|Share / Delete') throw new Error(`the recipe menu reads ${groups.join(' / ')}`);
+    if (groups.join(' / ') !== 'Edit|Type and Tags / Add to Cookbook|Add to Planner|Add to Grocery List / Duplicate|Merge With…|Share / Delete') throw new Error(`the recipe menu reads ${groups.join(' / ')}`);
     const band = await page.locator('.popover.modal-in .ck-menu-list').nth(1).evaluate((l) => getComputedStyle(l).borderTopWidth);
     if (band !== '8px') throw new Error(`the band between groups is ${band}`);
     const weight = await page.locator('.popover.modal-in .item-title').first().evaluate((t) => getComputedStyle(t).fontWeight);
@@ -2885,9 +2885,9 @@ async function swipeLeft(ctx, page, locator) {
     if (rows[1] !== 'Type and Tags') throw new Error(`the recipe's ⋯ starts ${JSON.stringify(rows.slice(0, 3))}`);
     await page.locator(MENU_ROW, { hasText: 'Type and Tags' }).tap(); await page.waitForTimeout(1000);
     const POP = '.popup.modal-in.ck-typetags-popup';
-    if ((await page.locator(`${POP} .ck-type-tile`).count()) < 5) throw new Error('Type and Tags shows no type tiles');
+    if ((await page.locator(`${POP} .ck-type-chips .ck-type-chip`).count()) < 5) throw new Error('Type and Tags shows no type chips');
     if (!(await page.locator(`${POP} .ck-tag-add input`).count())) throw new Error('Type and Tags has no Add tag');
-    await page.locator(`${POP} .ck-type-tile`, { hasText: 'Bread' }).tap(); await page.waitForTimeout(300);
+    await page.locator(`${POP} .ck-type-chip`, { hasText: 'Bread' }).tap(); await page.waitForTimeout(300);
     await page.locator(`${POP} .ck-tag-add input`).fill('brunch'); await page.locator(`${POP} .ck-tag-add input`).press('Enter'); await page.waitForTimeout(300);
     if (!(await page.locator(`${POP} .chip.ck-chip-on`, { hasText: 'Brunch' }).count())) throw new Error('a typed tag isn’t added, picked');
     await page.screenshot({ path: path.join(OUT, '189a-type-and-tags.png') });
@@ -2904,11 +2904,11 @@ async function swipeLeft(ctx, page, locator) {
     const rows = (await page.locator(MENU_ROW).allTextContents()).map((t) => t.trim());
     if (rows.join('|') !== 'Type and Tags') throw new Error(`holding a recipe tile shows ${JSON.stringify(rows)}`);
     await page.locator(MENU_ROW, { hasText: 'Type and Tags' }).tap(); await page.waitForTimeout(1000);
-    const picked = (await page.locator('.popup.modal-in .ck-type-tile-on').textContent()).trim();
+    const picked = (await page.locator('.popup.modal-in .ck-type-chips .ck-chip-on').textContent()).trim();
     if (picked !== 'Bread') throw new Error(`the held recipe's type shows as "${picked}"`);
     // the picked type tapped again: none; Cancel changes nothing
-    await page.locator('.popup.modal-in .ck-type-tile-on').tap(); await page.waitForTimeout(300);
-    if (await page.locator('.popup.modal-in .ck-type-tile-on').count()) throw new Error('tapping the picked type again doesn’t take it away');
+    await page.locator('.popup.modal-in .ck-type-chips .ck-chip-on').tap(); await page.waitForTimeout(300);
+    if (await page.locator('.popup.modal-in .ck-type-chips .ck-chip-on').count()) throw new Error('tapping the picked type again doesn’t take it away');
     await page.locator('.popup.modal-in .navbar a', { hasText: 'Cancel' }).tap(); await page.waitForTimeout(900);
     if (await page.locator('.toast.modal-in').count()) throw new Error('Cancel said something');
   });
@@ -2948,6 +2948,30 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${DUP} .ck-dup-actions .button`, { hasText: 'Keep Both' }).tap(); await page.waitForTimeout(900);
     if (!(await page.locator(`${DUP} .ck-empty`, { hasText: 'No duplicates' }).count())) throw new Error('Keep Both left the group listed');
     await page.screenshot({ path: path.join(OUT, '58c-no-duplicates.png') });
+  });
+
+  // #58: from a recipe's ⋯: Merge With… lists the ones that look like it first; keeping the other one goes over to it
+  await step('58d-merge-from-recipe', async () => {
+    await page.locator('.tabbar a[aria-label="Recipes"]').tap(); await page.waitForTimeout(800);
+    await page.locator(`${CUR} .ck-card`, { hasText: /Grandma’s corn pudding/i }).tap(); await page.waitForTimeout(1000);
+    await moreRows();
+    await page.locator(MENU_ROW, { hasText: 'Merge With…' }).tap(); await page.waitForTimeout(1000);
+    const first = page.locator('.popup.modal-in.ck-picker-popup .ck-picker-list li').first();
+    const firstRow = (await first.textContent()).trim();
+    if (!/^Corn pudding/.test(firstRow) || !/Same ingredients/.test(firstRow)) throw new Error(`Merge With starts with "${firstRow}"`);
+    await page.screenshot({ path: path.join(OUT, '58d-merge-with-pick.png') });
+    await first.locator('label').tap(); await page.waitForTimeout(1400);
+    const POP = '.popup.modal-in.ck-merge-popup';
+    const keep = (await page.locator(`${POP} li:has(input:checked) .item-title`).first().evaluate((t) => t.childNodes[0].textContent)).trim();
+    if (keep !== 'Corn pudding') throw new Error(`Merge Recipes keeps "${keep}" to start with`);
+    await page.screenshot({ path: path.join(OUT, '58d-merge-with-card.png') });
+    await page.locator(`${POP} .navbar a`, { hasText: 'Merge' }).tap(); await page.waitForTimeout(1400);
+    const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
+    if (said !== 'Merged into “Corn pudding”') throw new Error(`Merge says "${said}"`);
+    const title = (await page.locator(`${CUR} h1`).first().textContent()).trim();
+    if (title !== 'Corn pudding') throw new Error(`after merging, the page shows "${title}"`);
+    await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
+    if (await page.locator(`${CUR} .ck-card`, { hasText: /Grandma’s corn pudding/i }).count()) throw new Error('the merged copy is still in Recipes');
   });
 
   // ── Smart cookbooks (issue #69, steps 3–4), from a fresh start: the demo's Meat and poultry is smart ──

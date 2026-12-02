@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { emptyRecipe, type Ingredient, type Recipe } from './recipe';
-import { bestOf, cookbookMerged, duplicateGroups, mergePlan, mergedRecipe, nameKey, onlyIn, pairKey, sameRecipe } from './duplicates';
+import { bestOf, cookbookMerged, duplicateGroups, mergePlan, mergedRecipe, nameKey, pairKey, sameRecipe } from './duplicates';
 import type { Cookbook } from './cookbook';
 
 const ing = (id: string, raw: string): Ingredient => ({ id, raw, amount: '', unit: '', name: raw, note: '' }) as Ingredient;
@@ -38,11 +38,12 @@ describe('duplicates (issue #58)', () => {
     expect(duplicateGroups(list, [pairKey('bb', 'a')])[0].recipes.map((x) => x.id)).toEqual(['a', 'bb', 'dddd']);
   });
 
-  test('the one kept and what the others add', () => {
+  test('the one kept, with what’s combined from all', () => {
     const full = r('a', { title: 'Pho', ingredients: lines('1', '2', '3', '4', '5'), timesMade: 1, rating: 3, tags: ['soup'] });
     const bare = r('bb', { title: 'Pho', timesMade: 2, rating: 5, tags: ['weeknight'], type: 'soup', notes: 'Add lime', prepearIds: ['p9'], lastMadeAt: '2026-11-20' });
     expect(bestOf([bare, full]).id).toBe('a');
-    const m = mergedRecipe(full, [bare]);
+    // the content as picked (here, the bare one's notes), under the kept one's id
+    const m = mergedRecipe(full, [bare], { ...full, notes: 'Add lime' });
     expect(m).toMatchObject({ id: 'a', timesMade: 3, rating: 5, type: 'soup', notes: 'Add lime', prepearIds: ['p9'], lastMadeAt: '2026-11-20' });
     expect(m.tags.sort()).toEqual(['soup', 'weeknight']);
     expect(m.ingredients).toHaveLength(5);
@@ -75,33 +76,5 @@ describe('duplicates (issue #58)', () => {
     // a row for a line the kept recipe has moves to it; one it doesn't have goes with the duplicate
     expect(plan.groceries.map((g) => [g.id, g.recipeId, g.ingredientId])).toEqual([['g1', 'k', 'k1']]);
     expect(plan.linking.map((x) => x.ingredients[0].recipeId)).toEqual(['k']);
-  });
-
-  test('the compare step: what only one has, not minding case, punctuation or order', () => {
-    const step = (id: string, text: string) => ({ id, text });
-    const a = r('a', {
-      ingredients: lines('2 eggs', '1 cup milk', '1 tsp salt'),
-      steps: [step('s1', 'Whisk the eggs.'), step('s2', 'Bake 40 minutes.')],
-      notes: 'Good cold',
-    });
-    const b = r('b', {
-      ingredients: lines('1 Cup Milk', '2 eggs', '2 tsp salt', '1 tsp nutmeg'),
-      steps: [step('t1', 'Bake 40 minutes'), step('t2', 'whisk the eggs'), step('t3', 'Rest 10 minutes.')],
-      notes: 'good cold!',
-    });
-    expect(onlyIn(a, [b])).toEqual({ ingredients: ['1 tsp salt'], steps: [], notes: '' });
-    expect(onlyIn(b, [a])).toEqual({ ingredients: ['2 tsp salt', '1 tsp nutmeg'], steps: [{ n: 3, text: 'Rest 10 minutes.' }], notes: '' });
-  });
-
-  test('nothing is lost: what only the others have goes into the kept one’s notes', () => {
-    const keep = r('k', { title: 'Corn pudding', ingredients: lines('2 eggs', '1 can corn'), notes: 'Mine' });
-    const dup = r('d', { title: 'Grandma’s', ingredients: lines('2 eggs', '1 can corn', '1 tsp nutmeg'), steps: [{ id: 's', text: 'Bake.' }], notes: 'Hers' });
-    expect(mergedRecipe(keep, [dup]).notes).toBe('Mine\n\nFrom “Grandma’s” (merged):\nIngredients\n• 1 tsp nutmeg\nDirections\n1. Bake.\nNotes\nHers');
-    // only notes: added under the other's name, or as they are when the kept one has none
-    const notesOnly = r('n', { title: 'Copy', ingredients: lines('2 eggs', '1 can corn'), notes: 'Hers' });
-    expect(mergedRecipe(keep, [notesOnly]).notes).toBe('Mine\n\nFrom “Copy”:\nHers');
-    expect(mergedRecipe({ ...keep, notes: '' }, [notesOnly]).notes).toBe('Hers');
-    // the same everywhere: the notes as they were
-    expect(mergedRecipe(keep, [{ ...keep, id: 'x', notes: 'mine' }]).notes).toBe('Mine');
   });
 });

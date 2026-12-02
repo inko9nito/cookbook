@@ -472,7 +472,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
       <MergePopup
         key="merge"
         recipes={mergePair}
-        onClosed={(keep) => {
+        onClosed={(keep, content) => {
           const pair = mergePair;
           setMergePair(null);
           if (!keep || !pair) return;
@@ -484,6 +484,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
           mergeRecipes(
             keep,
             pair.filter((r) => r.id !== keep.id),
+            content,
           );
         }}
       />

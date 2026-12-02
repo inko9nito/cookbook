@@ -258,7 +258,17 @@ const withDupes = (list: Recipe[]): Recipe[] => {
   return [
     ...list,
     { ...by('6'), id: 'dup-6', title: 'Tahini sauce', photos: [], notes: '', timesMade: 1, rating: 0, tags: ['quick'], createdAt: '2026-11-20T10:00:00.000Z' },
-    { ...by('1'), id: 'dup-1', title: 'Grandma’s corn pudding', steps: [], timesMade: 2, createdAt: '2026-11-21T10:00:00.000Z' },
+    // the same recipe written down again: no directions, ⅛ tsp nutmeg for ¼, and another photo (Merge Recipes' choices)
+    {
+      ...by('1'),
+      id: 'dup-1',
+      title: 'Grandma’s corn pudding',
+      steps: [],
+      ingredients: by('1').ingredients.map((i) => (i.name === 'ground nutmeg' ? { ...i, amount: '1/8', raw: i.raw?.replace('1/4', '1/8') } : i)),
+      photos: by('2').photos,
+      timesMade: 2,
+      createdAt: '2026-11-21T10:00:00.000Z',
+    },
   ];
 };
 let demoRecipes: Recipe[] = demoEmpty ? [] : demoDupes ? withDupes(demoRecipesSeed()) : demoRecipesSeed();

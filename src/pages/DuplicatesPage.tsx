@@ -43,7 +43,7 @@ export default function DuplicatesPage() {
         </div>
       ) : (
         <BlockFooter key="about" className="ck-dup-about">
-          Pick the one to keep. Merge shows what’s different before it merges.
+          Merge lets you pick, thing by thing, what to keep from each.
         </BlockFooter>
       )}
       {groups.flatMap((g) => {
@@ -67,13 +67,14 @@ export default function DuplicatesPage() {
         key="merge"
         recipes={merging?.recipes ?? null}
         keepId={merging ? keepOf(merging).id : undefined}
-        onClosed={(keep) => {
+        onClosed={(keep, content) => {
           const g = merging;
           setMerging(null);
           if (keep && g)
             mergeRecipes(
               keep,
               g.recipes.filter((r) => r.id !== keep.id),
+              content,
             );
         }}
       />

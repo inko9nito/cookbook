@@ -31,6 +31,9 @@ const factsOf = (r: Recipe) => {
   return f;
 };
 
+/** What an ingredient is, whatever its amount (for moving grocery rows). */
+const nameOf = (i: Ingredient) => fold(i.name || '').replace(/[^\p{L}]+/gu, ' ').trim();
+
 /** Why two recipes look like the same one, or nothing. */
 export type Why = 'name' | 'link' | 'ingredients';
 export function sameRecipe(a: Recipe, b: Recipe): Why | null {
@@ -95,73 +98,21 @@ const fullness = (r: Recipe) =>
 export const bestOf = (rs: Recipe[]): Recipe =>
   [...rs].sort((a, b) => fullness(b) - fullness(a) || b.timesMade - a.timesMade || a.createdAt.localeCompare(b.createdAt))[0];
 
-/** A step as compared, like an ingredient line. */
-const stepKey = (text: string) => fold(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const notesKey = (notes: string) => stepKey(notes);
-
 /**
- * What a recipe has that the others don't (the compare step before merging, and what goes into the kept one's notes):
- * its ingredient lines and steps that aren't in any of them, compared as written but without case, punctuation or
- * order, and its notes when theirs aren't the same. Group headers aren't compared. A step is numbered as in its recipe.
- */
-export type Only = { ingredients: string[]; steps: { n: number; text: string }[]; notes: string };
-export function onlyIn(r: Recipe, others: Recipe[]): Only {
-  const lines = new Set(others.flatMap((o) => o.ingredients.filter((i) => i.kind !== 'header').map(lineKey)));
-  const steps = new Set(others.flatMap((o) => o.steps.filter((t) => t.kind !== 'header').map((t) => stepKey(t.text))));
-  const notes = new Set(others.map((o) => notesKey(o.notes)));
-  return {
-    ingredients: r.ingredients.filter((i) => i.kind !== 'header' && lineKey(i) && !lines.has(lineKey(i))).map((i) => i.raw ?? formatIngredient(i)),
-    steps: r.steps
-      .filter((t) => t.kind !== 'header')
-      .map((t, n) => ({ n: n + 1, text: t.text.trim() }))
-      .filter((t) => t.text && !steps.has(stepKey(t.text))),
-    notes: r.notes.trim() && !notes.has(notesKey(r.notes)) ? r.notes.trim() : '',
-  };
-}
-export const differs = (d: Only) => d.ingredients.length + d.steps.length > 0 || !!d.notes;
-
-/**
- * The kept recipe's notes with what each other one has that it doesn't, so nothing is lost silently: another's notes
- * alone (the kept one has none) come as they are; ingredient lines or steps it doesn't have come under "From “Name”".
- */
-function mergedNotes(keep: Recipe, others: Recipe[]): string {
-  const parts = [keep.notes.trim()];
-  others.forEach((o, i) => {
-    const d = onlyIn(o, [keep, ...others.slice(0, i)]);
-    if (!d.ingredients.length && !d.steps.length) {
-      if (d.notes) parts.push(parts.some(Boolean) ? `From “${o.title}”:\n${d.notes}` : d.notes);
-      return;
-    }
-    parts.push(
-      [
-        `From “${o.title}” (merged):`,
-        ...(d.ingredients.length ? ['Ingredients', ...d.ingredients.map((t) => `• ${t}`)] : []),
-        ...(d.steps.length ? ['Directions', ...d.steps.map((t) => `${t.n}. ${t.text}`)] : []),
-        ...(d.notes ? ['Notes', d.notes] : []),
-      ].join('\n'),
-    );
-  });
-  return parts.filter(Boolean).join('\n\n').slice(0, 20000);
-}
-
-/**
- * The kept recipe with what the others add: their tags, a type, photos, source and link where it has none, what only
- * they have in its notes, the times made added up, the best rating, the earliest date added, the latest made, and
+ * The merged recipe: its content as picked (`pickedRecipe()`, `src/lib/merge.ts`: name, photos, servings and times,
+ * source, notes, ingredients, directions), under the kept one's id, with what's combined from all of them without
+ * asking: every tag, a type, the times made added up, the best rating, the earliest date added, the latest made, and
  * Prepear's ids (so importing again still skips them).
  */
-export function mergedRecipe(keep: Recipe, others: Recipe[]): Recipe {
+export function mergedRecipe(keep: Recipe, others: Recipe[], content: Recipe): Recipe {
   const all = [keep, ...others];
-  const first = <T,>(f: (r: Recipe) => T | undefined | null | '') => all.map(f).find((v) => !!v) || undefined;
   const made = all.map((r) => r.lastMadeAt).filter((d): d is string => !!d).sort();
   const prepear = [...new Set(all.flatMap((r) => r.prepearIds ?? []))].slice(0, 10);
   return {
-    ...keep,
+    ...content,
+    id: keep.id,
     tags: [...new Set(all.flatMap((r) => r.tags))].slice(0, 60),
-    type: keep.type ?? first((r) => r.type),
-    photos: keep.photos.length ? keep.photos : (first((r) => (r.photos.length ? r.photos : null)) ?? []),
-    notes: mergedNotes(keep, others),
-    source: keep.source || (first((r) => r.source) ?? ''),
-    sourceUrl: keep.sourceUrl || first((r) => r.sourceUrl),
+    type: keep.type ?? all.map((r) => r.type).find(Boolean),
     timesMade: all.reduce((n, r) => n + r.timesMade, 0),
     rating: Math.max(...all.map((r) => r.rating)),
     createdAt: all.map((r) => r.createdAt).sort()[0],
@@ -200,13 +151,30 @@ export type MergePlan = {
   linking: Recipe[];
 };
 
-export function mergePlan(keep: Recipe, others: Recipe[], all: { recipes: Recipe[]; cookbooks: Cookbook[]; planned: Planned[]; groceries: GroceryItem[] }): MergePlan {
+export function mergePlan(
+  keep: Recipe,
+  others: Recipe[],
+  all: { recipes: Recipe[]; cookbooks: Cookbook[]; planned: Planned[]; groceries: GroceryItem[] },
+  /** the content as picked (defaults: the kept recipe as it is) */
+  content: Recipe = keep,
+): MergePlan {
   const ids = others.map((r) => r.id);
   const gone = new Set(ids);
-  const keepLine = new Map(keep.ingredients.filter((i) => i.kind !== 'header').map((i) => [lineKey(i), i.id]));
-  const otherLine = new Map(others.flatMap((r) => r.ingredients.map((i) => [`${r.id}:${i.id}`, lineKey(i)] as const)));
+  const recipe = mergedRecipe(keep, others, content);
+  // a grocery row for one of the others' lines moves to the merged recipe's line: the same line brought over, else the
+  // line written the same, else the same ingredient in other words (¼ tsp nutmeg for ⅛ tsp nutmeg)
+  const lines = recipe.ingredients.filter((i) => i.kind !== 'header');
+  const byKey = new Map(lines.map((i) => [lineKey(i), i.id]));
+  const byName = new Map(lines.map((i) => [nameOf(i), i.id]));
+  const otherLine = new Map(others.flatMap((r) => r.ingredients.map((i) => [`${r.id}:${i.id}`, i] as const)));
+  const lineFor = (g: GroceryItem) => {
+    const was = otherLine.get(`${g.recipeId}:${g.ingredientId}`);
+    if (!was) return undefined;
+    if (lines.some((i) => i === was)) return was.id;
+    return byKey.get(lineKey(was)) ?? (nameOf(was) ? byName.get(nameOf(was)) : undefined);
+  };
   return {
-    recipe: mergedRecipe(keep, others),
+    recipe,
     deleteIds: ids,
     cookbooks: all.cookbooks.filter((c) => !c.smart).flatMap((c) => {
       const m = cookbookMerged(c, keep.id, ids);
@@ -215,7 +183,7 @@ export function mergePlan(keep: Recipe, others: Recipe[], all: { recipes: Recipe
     planned: all.planned.filter((p) => p.recipeId && gone.has(p.recipeId)).map((p) => ({ ...p, recipeId: keep.id })),
     groceries: all.groceries.flatMap((g) => {
       if (!g.recipeId || !gone.has(g.recipeId)) return [];
-      const to = keepLine.get(otherLine.get(`${g.recipeId}:${g.ingredientId}`) ?? '');
+      const to = lineFor(g);
       return to ? [{ ...g, recipeId: keep.id, ingredientId: to }] : [];
     }),
     linking: all.recipes

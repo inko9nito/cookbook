@@ -2976,16 +2976,24 @@ async function swipeLeft(ctx, page, locator) {
     const POP = '.popup.modal-in.ck-merge-popup';
     const keep = (await page.locator(`${POP} li:has(input:checked) .item-title`).first().evaluate((t) => t.childNodes[0].textContent)).trim();
     if (keep !== 'Corn pudding') throw new Error(`Merge Recipes keeps "${keep}" to start with`);
-    // the compare step: the copy has no directions, so they're only in the one kept
-    const only = (await page.locator(`${POP} .ck-dup-only`).allTextContents()).map((t) => t.trim());
-    if (only.join('|') !== 'Only in “Corn pudding”Kept') throw new Error(`the compare step reads ${JSON.stringify(only)}`);
-    if (!(await page.locator(`${POP} .ck-dup-diff .item-header`, { hasText: 'Step 1' }).count())) throw new Error('the compare step doesn’t list the steps');
+    // item by item (the user's example): the copy's ⅛ tsp nutmeg in place of the ¼ tsp, and the copy's photo
+    const heads = (await page.locator(`${POP} .ck-merge-head`).allTextContents()).map((t) => t.trim());
+    if (heads.join('|') !== 'Name|Photos|Ground nutmeg|Only in “Corn pudding”') throw new Error(`Merge Recipes' choices are ${JSON.stringify(heads)}`);
+    await page.locator(`${POP} .ck-merge-list li`, { hasText: '1/8 tsp ground nutmeg' }).locator('label').tap(); await page.waitForTimeout(200);
+    const photoRows = page.locator(`${POP} .ck-merge-list li`, { hasText: '1 photo' });
+    await photoRows.nth(0).locator('label').tap(); await photoRows.nth(1).locator('label').tap(); await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(OUT, '58d-merge-with-card.png') });
     await page.locator(`${POP} .navbar a`, { hasText: 'Merge' }).tap(); await page.waitForTimeout(1400);
     const said = (await page.locator('.toast.modal-in .toast-text').allTextContents()).join('|');
     if (said !== 'Merged into “Corn pudding”') throw new Error(`Merge says "${said}"`);
     const title = (await page.locator(`${CUR} h1`).first().textContent()).trim();
     if (title !== 'Corn pudding') throw new Error(`after merging, the page shows "${title}"`);
+    const merged = await page.evaluate(() => {
+      const pg = document.querySelector('.view.tab-active .page-current');
+      return { text: pg.textContent, photo: [...pg.querySelectorAll('[style*="background-image"], img')].some((e) => /kebabs/.test(e.getAttribute('style') + (e.getAttribute('src') ?? ''))) };
+    });
+    if (!/(1\/8|⅛)\s*tsp\s*ground nutmeg/.test(merged.text) || /(1\/4|¼)\s*tsp\s*ground nutmeg/.test(merged.text)) throw new Error('the merged recipe doesn’t have the ⅛ tsp nutmeg in place of the ¼');
+    if (!merged.photo) throw new Error('the merged recipe doesn’t have the copy’s photo');
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
     if (await page.locator(`${CUR} .ck-card`, { hasText: /Grandma’s corn pudding/i }).count()) throw new Error('the merged copy is still in Recipes');
   });

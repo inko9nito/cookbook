@@ -1202,6 +1202,24 @@ async function swipeLeft(ctx, page, locator) {
     if ((await page.locator('.view.tab-active .page-current .ck-tag-add input').inputValue()) !== '') throw new Error('tag field not cleared after adding');
     if (await page.locator('.view.tab-active .page-current .ck-fields input[placeholder^="#"]').count()) throw new Error('the separate Tags text field is still there');
   });
+  // issue #179: a field low on the screen goes up into the top half when focused (where iOS's keyboard doesn't reach),
+  // so iOS doesn't slide the whole screen up and take Cancel and Save with it; the last field too (room is made under it)
+  await step('179a-editor-field-above-keyboard', async () => {
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.evaluate(() => document.querySelector('.view.tab-active .page-current .page-content').scrollTo(0, 99999)); await page.waitForTimeout(300);
+    const last = `${CUR} .ck-fields textarea`;
+    await page.locator(last).last().tap(); await page.waitForTimeout(400);
+    const w = await page.evaluate((sel) => {
+      const fs = document.querySelectorAll(sel); const f = fs[fs.length - 1];
+      const bar = document.querySelector('.view.tab-active .page-current > .navbar').getBoundingClientRect();
+      return { focused: document.activeElement === f, bottom: f.getBoundingClientRect().bottom, bar: bar.top, h: innerHeight };
+    }, last);
+    if (!w.focused) throw new Error('tapping the last field didn’t focus it');
+    if (w.bottom > w.h / 2 + 4) throw new Error(`the focused last field ends ${Math.round(w.bottom)}px down a ${w.h}px screen, under where the keyboard comes`);
+    if (w.bar !== 0) throw new Error(`the bar moved to ${w.bar}px`);
+    await page.screenshot({ path: path.join(OUT, '179a-editor-last-field-focused.png') });
+    await page.evaluate(() => document.activeElement?.blur()); await page.waitForTimeout(300);
+  });
   await step('12e-discard-prompt', async () => { await page.locator('.navbar a', { hasText: 'Cancel' }).filter({ visible: true }).first().tap(); });
   await page.locator(MENU_ROW, { hasText: 'Discard Changes' }).tap().catch(() => {});
   await page.waitForTimeout(900);
@@ -2576,7 +2594,8 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('26g-organize', async () => {
     await page.locator(MENU_ROW, { hasText: 'Organize' }).tap(); await page.waitForTimeout(1000);
-    const headings = await page.locator('.popup.modal-in .ck-organize-heading .item-title').allTextContents();
+    // a section's name is a field in its heading (issue #155); Uncategorized's is plain
+    const headings = await page.locator('.popup.modal-in .ck-organize-heading .item-title').evaluateAll((ts) => ts.map((t) => t.querySelector('input')?.value ?? t.textContent.trim()));
     if (headings.join(',') !== 'Uncategorized,Meat,Other') throw new Error(`Organize's headings are ${JSON.stringify(headings)}`);
     const rows = await page.locator('.popup.modal-in .ck-organize-list li:not(.ck-organize-heading)').count();
     // Uncategorized 1 (issue #171: Corn pudding left it for Meat; Mustard Dill, kept there too, is Other's), Meat 4, Other 1
@@ -3010,6 +3029,46 @@ async function swipeLeft(ctx, page, locator) {
     for (const name of [/Grandma’s corn pudding/i, /^Corn pudding/i]) {
       if ((await page.locator(`${CUR} .ck-card-title`, { hasText: name }).count()) !== 1) throw new Error(`after Undo, ${name} isn’t in Recipes once`);
     }
+  });
+
+  // ── Issue #155: in Organize, a section's name is edited right in its heading, and swiping a heading deletes the
+  // section (its recipes join Uncategorized). A fresh demo: Everything else has Meat (3 recipes) and Other (1) ──
+  const organizeHeading = (name) => page.locator('.popup.modal-in .ck-organize-heading').filter({ has: page.locator(`input[placeholder="${name}"]`) });
+  await step('155a-organize-rename-section', async () => {
+    await page.goto(BASE); await page.waitForTimeout(1500);
+    await page.locator('.tabbar a[aria-label="Cookbooks"]').tap(); await page.waitForTimeout(900);
+    await page.locator(`${CUR} .ck-book-tile`, { hasText: 'Everything else' }).tap(); await page.waitForTimeout(1000);
+    await page.locator('.view.tab-active .page-current > .navbar a[aria-label="More actions"]').tap(); await page.waitForTimeout(700);
+    await page.locator(MENU_ROW, { hasText: 'Organize' }).tap(); await page.waitForTimeout(1000);
+    const name = organizeHeading('Other').locator('input');
+    await name.tap(); await page.waitForTimeout(300);
+    if (!(await name.evaluate((i) => document.activeElement === i))) throw new Error('tapping a section’s name doesn’t edit it');
+    await name.fill('Odds and ends'); await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(OUT, '155a-organize-renaming.png') });
+    await name.press('Enter'); await page.waitForTimeout(300);
+    if (await name.evaluate((i) => document.activeElement === i)) throw new Error('Return doesn’t finish the name');
+  });
+  await step('155b-organize-delete-section', async () => {
+    await swipeLeft(ctx, page, organizeHeading('Meat')); await page.waitForTimeout(400);
+    const del = organizeHeading('Meat').locator('.swipeout-delete');
+    if ((await del.textContent()).trim() !== 'Delete') throw new Error(`a swiped section offers "${await del.textContent()}"`);
+    await page.screenshot({ path: path.join(OUT, '155b-organize-section-swiped.png') });
+    await del.tap(); await page.waitForTimeout(800);
+    const headings = await page.locator('.popup.modal-in .ck-organize-heading .item-title').evaluateAll((ts) => ts.map((t) => t.querySelector('input')?.value ?? t.textContent.trim()));
+    if (headings.join(',') !== 'Uncategorized,Odds and ends') throw new Error(`after deleting Meat, Organize's headings are ${JSON.stringify(headings)}`);
+    // Meat's three recipes are Uncategorized now, after the two there (Mustard Dill is Other's)
+    const under = await page.locator('.popup.modal-in .ck-organize-list li').evaluateAll((ls) => {
+      const out = []; for (const l of ls) { if (l.classList.contains('ck-organize-heading')) { if (out.length) break; continue; } out.push(l.querySelector('.item-title').textContent.trim()); }
+      return out.length;
+    });
+    if (under !== 5) throw new Error(`Uncategorized has ${under} recipes after deleting Meat, expected 5`);
+  });
+  await step('155c-organize-saved', async () => {
+    await page.locator('.popup.modal-in a', { hasText: 'Done' }).tap(); await page.waitForTimeout(1000);
+    const names = (await page.locator(`${CUR} .ck-shelf .ck-shelf-title`).allTextContents()).map((t) => t.trim());
+    if (names.some((n) => /Meat/.test(n)) || !names.some((n) => /Odds and ends/.test(n))) throw new Error(`after Done the shelves are ${JSON.stringify(names)}`);
+    const unc = await page.locator(`${CUR} .ck-shelf`, { hasText: 'Uncategorized' }).locator('.ck-card-title').count();
+    if (unc !== 5) throw new Error(`the Uncategorized shelf shows ${unc} recipes`);
   });
 
   // ── Smart cookbooks (issue #69, steps 3–4), from a fresh start: the demo's Meat and poultry is smart ──

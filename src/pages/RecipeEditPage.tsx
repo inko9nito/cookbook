@@ -19,6 +19,7 @@ import { ApiError, backend } from '../data/api';
 import PhotoCropper from '../components/PhotoCropper';
 import { EditRowsSkeleton } from '../components/ui/Skeletons';
 import { hideTabbar } from '../components/ui/tabbar';
+import { keepBarOnScreen } from '../components/ui/keyboard';
 import { say } from '../components/ui/toast';
 
 type Props = {
@@ -421,12 +422,23 @@ export default function RecipeEditPage({ f7route, f7router, scanFiles, scanUrl }
     if (title && content) content.scrollTop += title.getBoundingClientRect().top - top - 8;
   };
 
+  // issue #179: Cancel and Save stay at the top while typing (iOS slid the whole screen up for a field low on it)
+  const letGoBar = useRef<() => void>(undefined);
+  useEffect(() => () => letGoBar.current?.(), []);
+
   let stepNo = 0;
   const ingHeaders = draft.ingredients.filter((i) => i.kind === 'header').map((i) => i.id);
   const stepHeaders = draft.steps.filter((x) => x.kind === 'header').map((x) => x.id);
 
   return (
-    <Page name="recipe-edit" className="ck-edit" noSwipeback={dirty} onPageBeforeIn={hideTabbar} onPageAfterIn={scrollToSection}>
+    <Page
+      name="recipe-edit"
+      className="ck-edit"
+      noSwipeback={dirty}
+      onPageInit={(p: { el: HTMLElement }) => (letGoBar.current = keepBarOnScreen(p.el))}
+      onPageBeforeIn={hideTabbar}
+      onPageAfterIn={scrollToSection}
+    >
       <Navbar innerClassName="navbar-inner-centered-title">
         <NavLeft>
           <Link onClick={cancel}>Cancel</Link>

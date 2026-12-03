@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { addToNote, BOOK_COLORS, changeNote, colorOf, cookbookRecipeIds, coverOf, coverPhotos, coversFromSpots, coversOf, fromOrganizeRows, platePhotos, platesOf, spotsOf, organizeRows, placeName, placesOfRecipe, tidy, toggleIn, uncategorizedIds, withoutRecipe, withRecipeIds, type Cookbook, type OrganizeRow } from './cookbook';
+import { addToNote, BOOK_COLORS, changeNote, colorOf, cookbookRecipeIds, coverOf, coverPhotos, coversFromSpots, coversOf, fromOrganizeRows, platePhotos, platesOf, spotsOf, organizeRows, placeName, placesOfRecipe, tidy, toggleIn, uncategorizedIds, withoutRecipe, withoutSectionRow, withRecipeIds, type Cookbook, type OrganizeRow } from './cookbook';
 import { emptyRecipe, type Recipe } from './recipe';
 
 const book: Cookbook = {
@@ -140,6 +140,31 @@ describe('cookbooks', () => {
       const out = fromOrganizeRows(both, moved);
       expect(out.recipeIds).toEqual([]);
       expect(out.sections[0].recipeIds).toEqual(['b', 'c', 'a']);
+    });
+  });
+
+  // issue #155: swiping a section away in Organize
+  describe('deleting a section in Organize', () => {
+    test('its recipes join the end of Uncategorized, and the section goes', () => {
+      const rows = withoutSectionRow(organizeRows(book), 'm');
+      expect(rows.map((r) => r.key)).toEqual(['h:', ':a', ':b', ':c', ':e', 'h:s', 's:d']);
+      const out = fromOrganizeRows(book, rows);
+      expect(out.recipeIds).toEqual(['a', 'b', 'c', 'e']);
+      expect(out.sections.map((s) => s.id)).toEqual(['s']);
+    });
+
+    test('a recipe still in another section stays only there', () => {
+      const shared: Cookbook = { ...book, sections: [book.sections[0], { ...book.sections[1], recipeIds: ['d', 'c'] }] };
+      const out = fromOrganizeRows(shared, withoutSectionRow(organizeRows(shared), 'm'));
+      expect(out.recipeIds).toEqual(['a', 'b', 'e']);
+      expect(out.sections).toEqual([{ ...shared.sections[1] }]);
+    });
+
+    test('the last section: everything is Uncategorized', () => {
+      const one: Cookbook = { ...book, sections: [book.sections[0]] };
+      const out = fromOrganizeRows(one, withoutSectionRow(organizeRows(one), 'm'));
+      expect(out.recipeIds).toEqual(['a', 'b', 'c', 'e']);
+      expect(out.sections).toEqual([]);
     });
   });
 

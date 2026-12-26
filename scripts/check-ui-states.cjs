@@ -4611,6 +4611,81 @@ async function swipeLeft(ctx, page, locator) {
     }
   }
 
+  // issue #183: the screen stays on while cooking. The lock is stubbed with iPhone Safari's rule (WebKit's WakeLock.cpp):
+  // granted only just after a tap, or once a tap has got it since the page loaded; let go when the app is hidden. After a
+  // reload mid-recipe cook mode comes back without a tap, so the first tap anywhere has to get it.
+  {
+    const wctx = await browser.newContext({ ...devices['iPhone 15 Pro'], deviceScaleFactor: 1 });
+    await wctx.addInitScript(() => {
+      const w = (window.ckWake = { locks: [], refused: 0, hidden: false });
+      let allowed = false;
+      const request = async () => {
+        if (!allowed && !navigator.userActivation.isActive) {
+          w.refused += 1;
+          throw new DOMException('Permission was denied', 'NotAllowedError');
+        }
+        allowed = true;
+        const lock = { released: false, release: async () => { lock.released = true; } };
+        w.locks.push(lock);
+        return lock;
+      };
+      Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { get: () => (w.hidden ? 'hidden' : 'visible'), configurable: true });
+      w.setHidden = (on) => {
+        w.hidden = on;
+        if (on) w.locks.forEach((l) => { l.released = true; });
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+    });
+    const p = await wctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    const wake = () => p.evaluate(() => ({ on: window.ckWake.locks.filter((l) => !l.released).length, refused: window.ckWake.refused }));
+    const expectOn = async (want, when) => {
+      const { on } = await wake();
+      if (on !== want) throw new Error(`${on} screen locks ${when}, not ${want}`);
+    };
+    const stepOn = async (name, fn) => {
+      try {
+        await fn();
+        total += await audit(p, name);
+      } catch (e) {
+        total += 1;
+        console.log(`✗ ${name}: could not reach this state (${e.message.split('\n')[0]})`);
+        await p.screenshot({ path: path.join(OUT, `${name}-failed.png`) }).catch(() => {});
+      }
+    };
+    try {
+      await p.goto(BASE); await p.waitForTimeout(1200);
+      await stepOn('183a-cook-screen-stays-on', async () => {
+        await p.locator('.view.tab-active .page-current .ck-card').first().tap(); await p.waitForTimeout(900);
+        await expectOn(0, 'before cooking');
+        await p.locator('.view.tab-active .page-current .ck-cta-button', { hasText: 'Start cooking' }).tap(); await p.waitForTimeout(900);
+        await expectOn(1, 'after Start cooking');
+        await p.evaluate(() => window.ckWake.setHidden(true)); await p.waitForTimeout(200);
+        await expectOn(0, 'with the app in the background');
+        await p.evaluate(() => window.ckWake.setHidden(false)); await p.waitForTimeout(200);
+        await expectOn(1, 'back in the app');
+      });
+      await stepOn('183b-cook-screen-stays-on-after-reload', async () => {
+        await p.reload(); await p.waitForTimeout(2000);
+        if (!(await p.locator('.popup.ck-cook.modal-in').count())) throw new Error('cook mode didn’t come back after the reload');
+        if (!(await wake()).refused) throw new Error('the stub didn’t refuse the request made without a tap');
+        await p.locator('.ck-cook .tab-active .ck-pane-ingredients li label').first().tap(); await p.waitForTimeout(500);
+        await expectOn(1, 'after the first tap');
+        await p.locator('.ck-cook .tab-active .ck-pane-ingredients li label').nth(1).tap(); await p.waitForTimeout(500);
+        await expectOn(1, 'after a second tap');
+      });
+      await stepOn('183c-cook-closed-screen-can-sleep', async () => {
+        await p.locator('.ck-cook .navbar a[aria-label^="Close"]').tap(); await p.waitForTimeout(1000);
+        await expectOn(0, 'after cooking ended');
+        await p.locator('.tabbar a[aria-label="Settings"]').tap(); await p.waitForTimeout(800);
+        await expectOn(0, 'after a tap with nothing cooking');
+      });
+    } finally {
+      await wctx.close();
+    }
+  }
+
   // the sign-in screen (the live site shows it until signed in with Google; the demo shows it with ?signin)
   await step('19-sign-in', async () => {
     await page.goto(`${BASE}?signin`);

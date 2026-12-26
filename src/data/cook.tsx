@@ -112,7 +112,7 @@ export function useNow(on: boolean) {
   return now;
 }
 
-type WakeLock = { release: () => Promise<void> };
+type WakeLock = { released: boolean; release: () => Promise<void> };
 
 /** a timer's notification couldn't be set up, and the app has said so (once a session) */
 let pushTold = false;
@@ -153,26 +153,34 @@ export function CookProvider({ children }: { children: ReactNode }) {
     if (!session.open.some((id) => recipes.some((r) => r.id === id))) setSession(null);
   }, [session, status, loading, loadError, recipes]);
 
-  // keep the screen on while cooking, tucked away or not (Screen Wake Lock)
+  // keep the screen on while cooking, tucked away or not (Screen Wake Lock). iPhone Safari only grants it in a tap, or once
+  // a tap has got it since the page loaded. After iOS reloads the app mid-recipe, cook mode comes back without a tap and
+  // the request is refused, so while there's no lock every tap asks again (issue #183: the screen kept turning off)
   const cooking = !!session;
   useEffect(() => {
     if (!cooking) return;
+    const wl = (navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<WakeLock> } }).wakeLock;
+    if (!wl) return;
     let lock: WakeLock | null = null;
     let done = false;
     const request = async () => {
+      if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
       try {
-        const wl = (navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<WakeLock> } }).wakeLock;
-        if (wl && !done) lock = await wl.request('screen');
+        const got = await wl.request('screen');
+        // cooking ended meanwhile, or another request got there first: one lock is enough
+        if (done || (lock && !lock.released)) await got.release();
+        else lock = got;
       } catch {
-        /* not supported or not allowed: the screen just follows auto-lock */
+        /* refused (no tap yet, low battery): the next tap or coming back to the app asks again */
       }
     };
     request();
-    const onVisible = () => document.visibilityState === 'visible' && request();
-    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('visibilitychange', request);
+    document.addEventListener('click', request, { capture: true });
     return () => {
       done = true;
-      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('visibilitychange', request);
+      document.removeEventListener('click', request, { capture: true });
       lock?.release().catch(() => {});
     };
   }, [cooking]);

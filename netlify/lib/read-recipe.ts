@@ -214,7 +214,14 @@ export async function readLink(link: string, fetchImpl: typeof fetch = fetch): P
     if (e instanceof LinkError) throw new ReadError(e.status, e.message);
     throw e;
   }
-  const { html, url } = fetched;
+  return readHtml(fetched.html, fetched.url, fetchImpl);
+}
+
+/**
+ * The same for a page already in hand: fetched by readLink, or sent from Safari by the Save to Cookbook shortcut
+ * (issue #153, netlify/lib/share.ts), which also gets past sites that refuse the server. Only its photo is fetched.
+ */
+export async function readHtml(html: string, url: string, fetchImpl: typeof fetch = fetch): Promise<{ done: LinkReading } | { page: PageRequest }> {
   const found = readPage(html, url);
   if (found.kind === 'text' && isBotCheck(html)) return { done: { url, recipe: NO_RECIPE, page: addressFacts(url) } };
   const photo = (await fetchPhoto(found.photoUrl, url, fetchImpl)) ?? undefined;

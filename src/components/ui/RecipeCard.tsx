@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'framework7-react';
-import { Star, ChefHat, Link2, Play } from 'lucide-react';
+import { ChefHat, Link2, Play } from 'lucide-react';
 import { coverPhoto, isBookmark, isVideoLink, type Recipe } from '../../lib/recipe';
 import { photoStyle } from './photo';
+import Stars from './Stars';
 
 /**
  * Recipe card (Prepear's grid): white card, photo on top, title (two lines max), the total time when it's set, and
@@ -53,13 +54,7 @@ export default function RecipeCard({ recipe, cookbookId, onHold }: Props) {
       <span className="ck-card-body">
         <span className="ck-card-title">{recipe.title}</span>
         {recipe.minutes > 0 && <span className="ck-card-meta">{formatMinutes(recipe.minutes)}</span>}
-        {recipe.rating > 0 && (
-          <span className="ck-stars" aria-label={`${recipe.rating} of 5 stars`}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Star key={n} size={10} strokeWidth={0} className={n <= recipe.rating ? 'on' : ''} />
-            ))}
-          </span>
-        )}
+        {recipe.rating > 0 && <Stars rating={recipe.rating} size={10} />}
       </span>
     </Link>
   );

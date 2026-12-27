@@ -4,10 +4,11 @@ import {
   f7,
 } from 'framework7-react';
 import {
-  BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, Star, ChevronDown, ChevronRight, ExternalLink,
-  Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Merge, Trash2, PenLine, RefreshCw, Play,
+  BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, ChevronDown, ChevronRight, ExternalLink,
+  Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Merge, Trash2, PenLine, RefreshCw, Play, StarOff,
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
+import Stars from '../components/ui/Stars';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
 import AddToCookbookPopup from '../components/AddToCookbookPopup';
@@ -104,7 +105,7 @@ const siteOf = (url: string) => {
  * The tab bar is hidden here.
  */
 export default function RecipePage({ f7route, f7router }: Props) {
-  const { recipes, deleteRecipe, settings, changeSettings } = useStore();
+  const { recipes, saveRecipe, deleteRecipe, settings, changeSettings } = useStore();
   const { cookbooks, saveCookbook } = useCookbooks();
   const { planned, savePlanned } = usePlanner();
   const recipe = recipes.find((r) => r.id === f7route?.params.id);
@@ -116,6 +117,9 @@ export default function RecipePage({ f7route, f7router }: Props) {
   });
   const [scaleOpen, setScaleOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
+  // the rating its menu opened with, so the menu doesn't change shape as it closes on a new one
+  const [ratedAs, setRatedAs] = useState(0);
   const [mealFor, setMealFor] = useState<Day | null>(null);
   const [addingToCookbook, setAddingToCookbook] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
@@ -255,19 +259,26 @@ export default function RecipePage({ f7route, f7router }: Props) {
 
         <div className="ck-stats">
           <div>
-            <b>{recipe.rating ? recipe.rating.toFixed(1) : '–'}</b>
-            <span className="ck-stars" aria-label={`${recipe.rating} of 5 stars`}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Star key={n} size={11} strokeWidth={0} className={n <= recipe.rating ? 'on' : ''} />
-              ))}
-            </span>
+            {/* issue #38: tap to rate; it says Rate until then */}
+            <Link
+              noLinkClass
+              className="ck-rate-button"
+              onClick={() => {
+                setRatedAs(recipe.rating);
+                setRateOpen(true);
+              }}
+              aria-label={recipe.rating ? `Rated ${recipe.rating} of 5 stars, change the rating` : 'Rate this recipe'}
+            >
+              <b>{recipe.rating ? recipe.rating.toFixed(1) : 'Rate'}</b>
+              <Stars rating={recipe.rating} size={11} />
+            </Link>
           </div>
           <div>
             <b>{recipe.timesMade}×</b>
             <span>made it</span>
           </div>
           <div>
-            {/* no time set: a dash, like an unrated recipe (#14 feedback: "0m" read as instant) */}
+            {/* no time set: a dash (#14 feedback: "0m" read as instant) */}
             <b>{recipe.minutes > 0 ? formatMinutes(recipe.minutes).replace(' hr ', 'h ').replace(' min', 'm').replace(' hr', 'h') : '–'}</b>
             <span>total time</span>
           </div>
@@ -491,6 +502,22 @@ export default function RecipePage({ f7route, f7router }: Props) {
       {/* issue #64: its ingredients onto the grocery list, at the servings shown */}
       <AddRecipePopup recipe={addingToList ? recipe : null} servings={Math.round(recipe.servings * factor * 100) / 100} onClosed={() => setAddingToList(false)} />
 
+      {/* issue #38: the rating, from its stars at the top of the page */}
+      <Menu
+        key="rate-menu"
+        opened={rateOpen}
+        onClosed={() => setRateOpen(false)}
+        groups={[
+          [5, 4, 3, 2, 1].map((n) => ({
+            label: `${n} ${n === 1 ? 'star' : 'stars'}`,
+            stars: n,
+            // no column for the ✓ until there's one to tick
+            checked: ratedAs ? ratedAs === n : undefined,
+            onClick: () => recipe.rating !== n && saveRecipe({ ...recipe, rating: n }),
+          })),
+          [ratedAs > 0 && { label: 'Clear rating', icon: StarOff, danger: true, onClick: () => saveRecipe({ ...recipe, rating: 0 }) }],
+        ]}
+      />
       {/* issue #153: Fill it in, on a bookmark: read the page again (reading links is the admin's, #146), or type it in */}
       <Menu
         key="fill-menu"

@@ -821,6 +821,9 @@ swiper-container.ck-hero-swiper {
 .ck-stats > div:first-child { border-left: 0; }
 .ck-stats b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ck-stats span { font-size: 12px; color: var(--ck-muted); }
+/* issue #38: the rating is a button over its whole third of the row; until it's rated it says Rate, in the ink of links */
+.ck-rate-button { display: grid; gap: 2px; justify-items: center; align-content: start; width: 100%; min-height: 44px; color: var(--ck-fg); }
+.ck-rate-button:not(:has(.on)) b { color: var(--ck-accent-ink); }
 .ck-stars { display: inline-flex; gap: 2px; }
 .ck-stars svg { fill: var(--ck-strong); }
 .ck-stars svg.on { fill: var(--ck-fg); }

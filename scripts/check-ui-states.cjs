@@ -2967,9 +2967,9 @@ async function swipeLeft(ctx, page, locator) {
 
   // Issue #38: a recipe is rated from its stars, in a sheet that says what each rating means; its tile shows the stars
   const RATE = '.sheet-modal.modal-in.ck-rate-sheet';
-  const rateRows = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelectorAll('.ck-stars .on').length} ${l.querySelector('.item-title').firstChild.textContent.trim()}${l.querySelector('.item-after svg') ? '*' : ''}`));
+  const rateRows = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelectorAll('.ck-stars .on').length} ${l.querySelector('.item-title').firstChild.textContent.trim()}${l.querySelector('.ck-rate-check svg') ? '*' : ''}`));
   const rateTile = () => page.locator(`${CUR} .ck-card`, { hasText: 'Mustard Dill' });
-  const RATE_ROWS = ['5 Favorite', '4 Really good', '3 Good', '2 Just OK', '1 Not for me'];
+  const RATE_ROWS = ['5 Chef’s kiss', '4 Really good', '3 Good', '2 Just OK', '1 Not for me'];
   await step('38a-unrated', async () => {
     if (await rateTile().locator('.ck-stars').count()) throw new Error('an unrated tile shows stars');
     await rateTile().tap(); await page.waitForTimeout(1000);
@@ -3005,9 +3005,15 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('38f-rated-tile', async () => {
     await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
-    await page.locator(`${RATE} li`, { hasText: 'Favorite' }).locator('a').tap(); await page.waitForTimeout(800);
+    await page.locator(`${RATE} li`, { hasText: 'Chef’s kiss' }).locator('a').tap(); await page.waitForTimeout(800);
+    if (!(await page.locator(`${CUR} .ck-recipe-kiss`).count())) throw new Error('five stars put no chef’s kiss on the recipe page');
+    await page.screenshot({ path: path.join(OUT, '38f-chefs-kiss.png') });
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
     if ((await rateTile().locator('.ck-stars .on').count()) !== 5) throw new Error('the tile doesn’t show the 5 stars');
+    // the sticker sits on the bottom right corner of the photo, and only on five stars
+    const at = await rateTile().evaluate((c) => { const k = c.querySelector('.ck-card-kiss')?.getBoundingClientRect(), f = c.querySelector('.ck-card-photo').getBoundingClientRect(); return k && [k.right - f.right, k.bottom - f.bottom, k.width / f.width].map((n) => Math.round(n * 100) / 100); });
+    if (!at || Math.abs(at[0] - 4) > 2 || Math.abs(at[1] - 2) > 3 || at[2] < 0.25) throw new Error(`the chef’s kiss is at ${JSON.stringify(at)} from the photo’s corner`);
+    if (await page.locator(`${CUR} .ck-card`, { hasText: 'Meatballs' }).locator('.ck-card-kiss').count()) throw new Error('a four-star tile has the chef’s kiss');
   });
 
   // Issue #58: Settings → Duplicates (?dupes adds a second Tahini Sauce, by name, and a second Corn pudding, by its ingredients)

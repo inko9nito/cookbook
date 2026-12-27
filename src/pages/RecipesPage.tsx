@@ -3,12 +3,14 @@ import {
   Page, Navbar, NavTitle, NavRight, Subnavbar, Link, Searchbar,
   Block, BlockFooter, Button,
 } from 'framework7-react';
-import { ArrowUpDown, Plus, Soup, Link2, Camera, PenLine, ChevronDown, Tags } from 'lucide-react';
+import { ArrowUpDown, Plus, Soup, Link2, Camera, PenLine, ChevronDown, Star, Tags } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import { useAccount, useStore } from '../data/store';
 import { NO_TYPE, SORT_LABELS, SortKey, sortRecipes, typeOf } from '../lib/recipe';
 import TagFilterPopup from '../components/TagFilterPopup';
 import TypeSheet from '../components/TypeSheet';
+import RatingFilterSheet from '../components/RatingFilterSheet';
+import { ratingsText } from '../lib/ratings';
 import { NoTypeIcon, typeIcon } from '../components/ui/typeIcons';
 import { inlineIcon, navIcon } from '../components/ui/icons';
 import { showTabbar } from '../components/ui/tabbar';
@@ -31,6 +33,7 @@ export default function RecipesPage({ f7router }: Props) {
   const { recipes, loading, loadError, reload, sort, setSort, settings, setFilter, changeSettings } = useStore();
   const [typeOpen, setTypeOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [ratingOpen, setRatingOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   // issue #17: + asks how: from a link (#15), from photos or screenshots (picked here, read in the editor), or type it in
   const [newOpen, setNewOpen] = useState(false);
@@ -65,19 +68,26 @@ export default function RecipesPage({ f7router }: Props) {
   const pickedType = types.find((t) => t.id === filterType);
   const TypeIcon = filterType === NO_TYPE ? NoTypeIcon : pickedType ? typeIcon(pickedType) : null;
 
-  const shown = sortRecipes(recipes.filter((r) => ofType(r) && hasTags(r)), sort);
-  // Filter by Tag counts the recipes of the type shown (with Soup picked, Dessert isn't "9"), and leaves out tags none of
+  // issue #38: and by rating, any of the ones ticked (settings kept on the phone from before have none)
+  const ratings = settings.filterRatings ?? [];
+  const isRated = (r: (typeof recipes)[number]) => !ratings.length || ratings.includes(r.rating);
+  const ratingsName = ratingsText(ratings);
+
+  const shown = sortRecipes(recipes.filter((r) => ofType(r) && hasTags(r) && isRated(r)), sort);
+  // Filter by Tag counts the recipes of the type and ratings shown (with Soup picked, Dessert isn't "9"), and leaves out tags none of
   // them has, except ones already ticked
   const typeCounts = new Map<string, number>();
-  for (const r of recipes) if (ofType(r)) for (const t of r.tags) typeCounts.set(t, (typeCounts.get(t) ?? 0) + 1);
+  for (const r of recipes) if (ofType(r) && isRated(r)) for (const t of r.tags) typeCounts.set(t, (typeCounts.get(t) ?? 0) + 1);
   const tagChoices = [...new Set([...typeCounts.keys(), ...tags])].sort().map((tag) => ({ tag, count: typeCounts.get(tag) ?? 0 }));
-  // and the Type sheet counts the recipes of each type among those the tags show
+  // and the Type sheet counts the recipes of each type among those the tags and ratings show
   const typeCountsShown = new Map<string, number>();
   for (const r of recipes) {
-    if (!hasTags(r)) continue;
+    if (!hasTags(r) || !isRated(r)) continue;
     const id = typeOf(r, types)?.id ?? NO_TYPE;
     typeCountsShown.set(id, (typeCountsShown.get(id) ?? 0) + 1);
   }
+  const ratingCounts = new Map<number, number>();
+  for (const r of recipes) if (ofType(r) && hasTags(r)) ratingCounts.set(r.rating, (ratingCounts.get(r.rating) ?? 0) + 1);
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
@@ -143,6 +153,11 @@ export default function RecipesPage({ f7router }: Props) {
                       <span className="chip-label">{tagsName || 'Tags'}</span>
                       <ChevronDown {...inlineIcon} aria-hidden="true" />
                     </Link>
+                    <Link noLinkClass className={`chip ck-chip ck-filter-button ${ratings.length ? 'ck-chip-on' : ''}`} onClick={() => setRatingOpen(true)} aria-label={`Rating: ${ratingsName || 'any'}`}>
+                      {ratings.length > 0 && <Star {...inlineIcon} aria-hidden="true" />}
+                      <span className="chip-label">{ratingsName || 'Rating'}</span>
+                      <ChevronDown {...inlineIcon} aria-hidden="true" />
+                    </Link>
                   </>
                 )}
               </div>
@@ -173,7 +188,7 @@ export default function RecipesPage({ f7router }: Props) {
           </Button>
         </Block>
       )}
-      {words.length > 0 && !found.length && (
+      {(words.length > 0 || ratings.length > 0) && !found.length && !loading && !loadError && !empty && (
         <BlockFooter key="not-found" className="ck-not-found">
           No recipes found
         </BlockFooter>
@@ -241,6 +256,14 @@ export default function RecipesPage({ f7router }: Props) {
         clearLabel="Show all"
         onPick={setType}
         onClosed={() => setTypeOpen(false)}
+      />
+      <RatingFilterSheet
+        key="rating-sheet"
+        opened={ratingOpen}
+        picked={ratings}
+        counts={ratingCounts}
+        onPick={(filterRatings) => changeSettings({ filterRatings })}
+        onClosed={() => setRatingOpen(false)}
       />
       <TagFilterPopup
         key="tags-popup"

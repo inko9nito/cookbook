@@ -1,17 +1,9 @@
 import { Sheet, Toolbar, Link, List, ListItem } from 'framework7-react';
 import { Check } from 'lucide-react';
+import { RATINGS } from '../lib/ratings';
 import Stars from './ui/Stars';
 import ChefsKiss from './ui/ChefsKiss';
 import { inlineIcon } from './ui/icons';
-
-/** What each rating means, best first: whether the recipe is worth making again. */
-const RATINGS = [
-  { stars: 5, name: 'Chef’s kiss', means: 'Perfect as it is' },
-  { stars: 4, name: 'Really good', means: 'I’d gladly make it again' },
-  { stars: 3, name: 'Good', means: 'Worth another try, with changes' },
-  { stars: 2, name: 'Just OK', means: 'I probably won’t make it again' },
-  { stars: 1, name: 'Not for me', means: 'I won’t make it again' },
-];
 
 type Props = {
   opened: boolean;

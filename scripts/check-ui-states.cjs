@@ -499,7 +499,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${TYPE_SHEET} .toolbar a`, { hasText: 'Show all' }).tap(); await page.waitForTimeout(700);
   };
   await step('02-recipes-type-sheet', async () => {
-    if ((await filterButtons()).join('|') !== 'Type|Tags') throw new Error(`the filter buttons read ${(await filterButtons()).join(', ')}`);
+    if ((await filterButtons()).join('|') !== 'Type|Tags|Rating') throw new Error(`the filter buttons read ${(await filterButtons()).join(', ')}`);
     await page.locator(`${CUR} .ck-filter-button`).first().tap(); await page.waitForTimeout(700);
     const tiles = await page.locator(`${TYPE_SHEET} .ck-type-tile`).evaluateAll((ts) => ts.map((t) => `${t.querySelector('.ck-type-tile-name').textContent}:${t.querySelector('.ck-type-tile-count').textContent}:${!!t.querySelector('svg')}`));
     if (tiles.length !== 12 || tiles[0] !== 'Meat and poultry:4 recipes:true' || tiles[11] !== 'No type:None yet:true' || !tiles.includes('Sides:1 recipe:true')) throw new Error(`the tiles read ${tiles.join(', ')}`);
@@ -521,7 +521,7 @@ async function swipeLeft(ctx, page, locator) {
     await pickType('Meat and poultry');
     if (await page.locator(TYPE_SHEET).count()) throw new Error('the sheet stays open after picking');
     if ((await shownCards()) !== 4) throw new Error(`Meat and poultry shows ${await shownCards()} recipes, expected 4`);
-    if ((await filterButtons()).join('|') !== 'Meat and poultry*|Tags') throw new Error(`the buttons read ${(await filterButtons()).join(', ')}`);
+    if ((await filterButtons()).join('|') !== 'Meat and poultry*|Tags|Rating') throw new Error(`the buttons read ${(await filterButtons()).join(', ')}`);
     // the picked type's icon leads the button, as on its tile (and the chevron ends it)
     if ((await page.locator(`${CUR} .ck-filter-button`).first().locator('svg').count()) !== 2) throw new Error('the Type button shows no icon for the picked type');
   });
@@ -546,7 +546,7 @@ async function swipeLeft(ctx, page, locator) {
   await step('02c-filter-remembered', async () => {
     await page.reload();
     await page.waitForTimeout(1200);
-    if ((await filterButtons()).join('|') !== 'Meat and poultry*|2 tags*') throw new Error(`after reopening, the buttons read ${(await filterButtons()).join(', ')}`);
+    if ((await filterButtons()).join('|') !== 'Meat and poultry*|2 tags*|Rating') throw new Error(`after reopening, the buttons read ${(await filterButtons()).join(', ')}`);
     if ((await shownCards()) !== 1) throw new Error(`after reopening, ${await shownCards()} recipes show`);
   });
   // issue #175: a new recipe the filter hides doesn't show, but its "Added" toast opens it
@@ -2764,7 +2764,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.waitForTimeout(400);
     await page.locator(`${CUR} .ck-belongs .chip`, { hasText: 'Holiday' }).tap(); await page.waitForTimeout(1000);
     // Recipes filtered by just that tag (issue #69: the Tags button says so; any type)
-    if ((await filterButtons()).join('|') !== 'Type|Holiday*') throw new Error(`the Holiday label left Recipes filtered by ${(await filterButtons()).join(', ')}`);
+    if ((await filterButtons()).join('|') !== 'Type|Holiday*|Rating') throw new Error(`the Holiday label left Recipes filtered by ${(await filterButtons()).join(', ')}`);
     if ((await page.locator('#view-recipes > .page').count()) !== 1) throw new Error('the label didn’t go back to the recipe list');
     await page.locator(`${CUR} .ck-filter-button`).nth(1).tap(); await page.waitForTimeout(700);
     await page.locator(`${TAGS_POP} .ck-tags-clear-link`).tap();
@@ -2969,7 +2969,7 @@ async function swipeLeft(ctx, page, locator) {
   const RATE = '.sheet-modal.modal-in.ck-rate-sheet';
   const rateRows = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelectorAll('.ck-stars .on').length} ${l.querySelector('.item-title').firstChild.textContent.trim()}${l.querySelector('.ck-rate-check svg') ? '*' : ''}`));
   const rateTile = () => page.locator(`${CUR} .ck-card`, { hasText: 'Mustard Dill' });
-  const RATE_ROWS = ['5 Chef’s kiss', '4 Really good', '3 Good', '2 Just OK', '1 Not for me'];
+  const RATE_ROWS = ['5 Favorite', '4 Really good', '3 Good', '2 Just OK', '1 Not for me'];
   await step('38a-unrated', async () => {
     if (await rateTile().locator('.ck-stars').count()) throw new Error('an unrated tile shows stars');
     await rateTile().tap(); await page.waitForTimeout(1000);
@@ -3005,7 +3005,7 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('38f-rated-tile', async () => {
     await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
-    await page.locator(`${RATE} li`, { hasText: 'Chef’s kiss' }).locator('a').tap(); await page.waitForTimeout(800);
+    await page.locator(`${RATE} li`, { hasText: 'Favorite' }).locator('a').tap(); await page.waitForTimeout(800);
     if (!(await page.locator(`${CUR} .ck-recipe-kiss`).count())) throw new Error('five stars put no chef’s kiss on the recipe page');
     await page.screenshot({ path: path.join(OUT, '38f-chefs-kiss.png') });
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
@@ -3014,6 +3014,42 @@ async function swipeLeft(ctx, page, locator) {
     const at = await rateTile().evaluate((c) => { const k = c.querySelector('.ck-card-kiss')?.getBoundingClientRect(), f = c.querySelector('.ck-card-photo').getBoundingClientRect(); return k && [k.right - f.right, k.bottom - f.bottom, k.width / f.width].map((n) => Math.round(n * 100) / 100); });
     if (!at || Math.abs(at[0] - 4) > 2 || Math.abs(at[1] - 2) > 3 || at[2] < 0.25) throw new Error(`the chef’s kiss is at ${JSON.stringify(at)} from the photo’s corner`);
     if (await page.locator(`${CUR} .ck-card`, { hasText: 'Meatballs' }).locator('.ck-card-kiss').count()) throw new Error('a four-star tile has the chef’s kiss');
+  });
+
+  // Issue #38: Recipes filtered by rating, several at once, counted among what the other filters show
+  const RATE_FILTER = '.sheet-modal.modal-in.ck-rate-filter';
+  const pickRating = async (name) => { await page.locator(`${RATE_FILTER} li`, { hasText: name }).locator('a').tap(); await page.waitForTimeout(400); };
+  const cardStars = () => page.locator(`${CUR} .ck-card-grid .ck-card`).evaluateAll((cs) => cs.map((c) => c.querySelectorAll('.ck-stars .on').length).sort().join(''));
+  await step('38g-rating-filter', async () => {
+    const all = await cardStars();
+    await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
+    const rows = await page.locator(`${RATE_FILTER} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelector('.item-title').textContent.trim()} ${l.querySelector('.ck-rate-count').textContent}`));
+    const count = (n) => [...all].filter((x) => x === String(n)).length;
+    const want = ['Favorite', 'Really good', 'Good', 'Just OK', 'Not for me', 'Not rated'].map((name, i) => `${name} ${count(5 - i)}`);
+    if (rows.join('|') !== want.join('|')) throw new Error(`the rating filter reads ${rows.join(', ')}, expected ${want.join(', ')}`);
+    if (await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).count()) throw new Error('Clear shows with no rating picked');
+    await pickRating('Favorite');
+    if (!(await page.locator(RATE_FILTER).count())) throw new Error('picking a rating closes the sheet: several can be picked');
+    if (!/^5+$/.test(await cardStars())) throw new Error(`Favorite shows recipes with ${await cardStars()} stars`);
+  });
+  await step('38h-rating-filter-several', async () => {
+    await pickRating('Really good');
+    if (!/^4+5+$/.test(await cardStars())) throw new Error(`Favorite and Really good show recipes with ${await cardStars()} stars`);
+    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
+    if ((await filterButtons())[2] !== '4+ stars*') throw new Error(`the Rating button reads ${(await filterButtons())[2]}`);
+  });
+  await step('38i-rating-filter-none-found', async () => {
+    await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
+    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(400);
+    await pickRating('Not for me');
+    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
+    if ((await cardStars()) !== '' || !(await page.locator(`${CUR} .ck-not-found`).count())) throw new Error('a rating no recipe has doesn’t say No recipes found');
+  });
+  await step('38j-rating-filter-cleared', async () => {
+    await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
+    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(400);
+    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
+    if ((await filterButtons())[2] !== 'Rating' || (await cardStars()).length < 6) throw new Error('Clear doesn’t bring every recipe back');
   });
 
   // Issue #58: Settings → Duplicates (?dupes adds a second Tahini Sauce, by name, and a second Corn pudding, by its ingredients)
@@ -4447,7 +4483,7 @@ async function swipeLeft(ctx, page, locator) {
     await noLoadingTells('Recipes');
     if ((await page.locator('#view-recipes .page-current .ck-skeleton-card').count()) < 4) throw new Error('no placeholder recipe tiles');
     // issue #69: two placeholder buttons (Type, Tags), not a row of chips, and no count
-    if ((await page.locator('#view-recipes .page-current .ck-skeleton-chip').count()) !== 2) throw new Error('not two placeholder filter buttons');
+    if ((await page.locator('#view-recipes .page-current .ck-skeleton-chip').count()) !== 3) throw new Error('not three placeholder filter buttons');
     const photo = await page.locator('#view-recipes .page-current .ck-skeleton-card .ck-card-photo').first().boundingBox();
     if (!photo || Math.abs(photo.width - photo.height) > 2) throw new Error(`a placeholder tile's photo isn't square (${JSON.stringify(photo)})`);
   });

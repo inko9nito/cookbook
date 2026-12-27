@@ -632,12 +632,13 @@ html.ios .searchbar {
   --f7-list-item-footer-text-color: var(--ck-muted);
 }
 .list.ck-rate-list .item-media { align-self: center; }
-/* Chef's kiss, the top row, with its sticker before the ✓: a soft Tomato card, its text still in line with the other rows */
+/* Favorite, the top row, with its sticker before the ✓: a soft Tomato card, its text still in line with the other rows */
 .list.ck-rate-list li.ck-rate-five { border-radius: 14px; background-color: var(--ck-accent-tint); margin: 0 -12px 6px; --f7-list-item-padding-horizontal: 12px; --f7-list-item-footer-text-color: var(--ck-fg2); /* --ck-muted is too faint on the tint */ }
 .list.ck-rate-list li.ck-rate-five .item-inner::after { display: none; }
 .list.ck-rate-list .item-after { align-self: center; color: var(--ck-accent-ink); }
 .list.ck-rate-list .item-after > span { display: flex; align-items: center; }
 .ck-rate-check { display: grid; width: 18px; }
+.ck-rate-count { margin-right: 10px; color: var(--ck-fg2); font-variant-numeric: tabular-nums; }
 .ck-kiss.ck-rate-kiss { width: 56px; height: 56px; margin: -10px 10px -10px 0; }
 
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */

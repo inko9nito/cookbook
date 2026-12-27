@@ -190,7 +190,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
   };
   // a label (or its type, #69) opens Recipes showing just that: back to the list in the Recipes tab, or over to it
   const showRecipes = (filter: { filterTags: string[]; filterType: string | null }) => {
-    changeSettings(filter);
+    changeSettings({ ...filter, filterRatings: [] });
     if (f7router?.view.el.id === 'view-recipes') f7router.back(f7router.history[0], { force: true });
     else f7.tab.show('#view-recipes');
   };

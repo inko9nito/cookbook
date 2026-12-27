@@ -167,6 +167,8 @@ export const Settings = z.object({
   filterMode: z.enum(['all', 'any']).default('any'),
   /** issue #69: the type Recipes shows (its id, or NO_TYPE), or every type */
   filterType: z.string().min(1).max(64).nullable().default(null),
+  /** issue #38: the ratings Recipes shows (0 is not rated); none is every recipe */
+  filterRatings: z.array(z.number().int().min(0).max(5)).max(6).default([]),
   /** issue #69: the recipe types, in the user's order; edited in Settings → Recipe Types */
   recipeTypes: z.array(RecipeType).max(60).default(() => DEFAULT_TYPES.map((t) => ({ ...t }))),
   /**

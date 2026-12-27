@@ -12,6 +12,7 @@ import {
   demoCookbooks as demoCookbooksSeed, demoGroceries as demoGroceriesSeed, demoPlanned as demoPlannedSeed, demoRecipes as demoRecipesSeed, demoStores,
 } from '../demo/data';
 import type { TimerPush } from '../lib/push';
+import type { ShareStatus } from '../lib/share';
 import { accessToken, currentUser, SignedOutError } from './identity';
 
 export type Backend = {
@@ -61,6 +62,11 @@ export type Backend = {
   holdTimerPush: (t: TimerPush) => Promise<void>;
   /** the timer was stopped: no push */
   cancelTimerPush: (id: string) => Promise<void>;
+  /** issue #153: whether there's a private address for the Save to Cookbook shortcut (the admin's, for now) */
+  getShare: () => Promise<ShareStatus>;
+  /** make one, in place of any before: its key, which the server doesn't keep */
+  makeShare: () => Promise<{ key: string; status: ShareStatus }>;
+  stopShare: () => Promise<void>;
 };
 
 /**
@@ -183,6 +189,9 @@ const http: Backend = {
   pushKey: async () => (await call<{ publicKey: string }>('/api/push/key')).publicKey,
   holdTimerPush: (t) => call<void>(`/api/push/timers/${encodeURIComponent(t.id)}`, jsonInit('PUT', t)),
   cancelTimerPush: (id) => call<void>(`/api/push/timers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  getShare: () => call<ShareStatus>('/api/share'),
+  makeShare: () => call<{ key: string; status: ShareStatus }>('/api/share', { method: 'POST' }),
+  stopShare: () => call<void>('/api/share', { method: 'DELETE' }),
   // the reading runs in a background function (it can take longer than an ordinary call may); ask for it every 2s
   readRecipe: async (images) => {
     const { id } = await call<{ id?: unknown }>('/api/read-recipe', jsonInit('POST', { images }));
@@ -278,6 +287,7 @@ let demoGroceries: GroceryItem[] = demoEmpty ? [] : demoGroceriesSeed(demoRecipe
 // the demo names ingredients by the general rules where the site asks Claude (issue #64)
 const demoNames = new Map<string, GroceryName>();
 const demoName = (name: string): GroceryName => demoNames.get(nameOf(name)) ?? { key: nameOf(name), things: ruleThings(name), by: 'claude' };
+let demoShare: ShareStatus = { on: false };
 // the Prepear export kept by an import on this page (locally: the sample file, until the page reloads)
 let demoKeptExport: string | null = null;
 const demoKnown = (ids: string[]) => [...new Set(ids)].filter((i) => demoRecipes.some((r) => r.id === i));
@@ -407,6 +417,15 @@ const demo: Backend = {
   pushKey: async () => 'BDemoPublicKeyForTheLocalDemoOnly',
   holdTimerPush: async (t) => void demoPushTimers().set(t.id, t),
   cancelTimerPush: async (id) => void demoPushTimers().delete(id),
+  // issue #153: a made-up key; locally there's no server for a shortcut to send pages to
+  getShare: async () => demoShare,
+  makeShare: async () => {
+    demoShare = { on: true, createdAt: new Date().toISOString(), lastUsedAt: null };
+    return { key: 'demo-key-for-the-local-demo-only-0000000000', status: demoShare };
+  },
+  stopShare: async () => {
+    demoShare = { on: false };
+  },
 };
 
 function demoPushTimers(): Map<string, TimerPush> {

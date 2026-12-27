@@ -1590,7 +1590,7 @@ async function swipeLeft(ctx, page, locator) {
     if (t.loose || t.notWhite) throw new Error(`${t.loose + t.notWhite} Settings group(s) not in a white card`);
     if (t.titles.length) throw new Error(`Settings still has group titles: ${JSON.stringify(t.titles)}`);
     // issue #169: Timer Notifications, its own card (shown where the phone can do it, as Chromium can)
-    if (t.cards.join(' | ') !== 'demo@example.com | Import+Recipe Types+Smart Cookbooks+Duplicates+Appearance | Timer Notifications') throw new Error(`Settings cards read ${JSON.stringify(t.cards)}`);
+    if (t.cards.join(' | ') !== 'demo@example.com | Import+Save from Safari+Recipe Types+Smart Cookbooks+Duplicates+Appearance | Timer Notifications') throw new Error(`Settings cards read ${JSON.stringify(t.cards)}`);
     if (t.footers) throw new Error(`Settings has ${t.footers} footers, expected none`);
     if (t.versionInList) throw new Error('the version is still in a card');
     if (!t.button) throw new Error('no refresh icon beside the version');
@@ -1658,6 +1658,49 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator('.view.tab-active .page-current .ck-look-books a').tap(); await page.waitForTimeout(600);
     const again = await page.locator('.view.tab-active .page-current .ck-import-books-button').textContent();
     if (!again.includes('Nothing new')) throw new Error(`looking again offers "${again}"`);
+  });
+  await page.locator('.view.tab-active .page-current .navbar .back').tap(); await page.waitForTimeout(800);
+  // Settings → Save from Safari (issue #153): the private address made and copied, the script to paste into the shortcut
+  // (run on a page here, as Shortcuts would), then turned off
+  const SAF = '#view-settings .page-current';
+  await step('153a-save-from-safari', async () => {
+    await page.locator(`${SAF} .ck-settings-places a`, { hasText: 'Save from Safari' }).tap(); await page.waitForTimeout(900);
+    if (await page.locator(`${SAF} .ck-share-copy, ${SAF} .ck-share-off`).count()) throw new Error('an address shows before one is made');
+    if (!(await page.locator(`${SAF} .ck-share-make`).count())) throw new Error('no Make a private address row');
+  });
+  await step('153b-save-from-safari-on', async () => {
+    await page.locator(`${SAF} .ck-share-make a`).tap(); await page.waitForTimeout(600);
+    await page.locator(`${SAF} .ck-share-copy a`).tap(); await page.waitForTimeout(400);
+    const address = await page.evaluate(() => navigator.clipboard.readText());
+    if (!/^http:\/\/[^/]+\/api\/share\/[\w-]{43}$/.test(address)) throw new Error(`the address copied is "${address}"`);
+    if (!(await page.locator('.toast.modal-in', { hasText: 'Address copied' }).count())) throw new Error('no "Address copied" toast');
+    if ((await page.locator(`${SAF} .ck-share-used .item-after`).textContent()).trim() !== 'Not yet') throw new Error('a new address says it was used');
+  });
+  await step('153c-save-from-safari-script', async () => {
+    await page.locator(`${SAF} .ck-share-script a`).tap(); await page.waitForTimeout(400);
+    const sent = await page.evaluate(async () => {
+      const script = await navigator.clipboard.readText();
+      const ld = document.head.appendChild(Object.assign(document.createElement('script'), { type: 'application/ld+json', textContent: '{"@type":"Recipe"}' }));
+      const before = document.querySelectorAll('script, style, svg').length;
+      const result = await new Promise((completion) => new Function('completion', script)(completion));
+      const after = document.querySelectorAll('script, style, svg').length;
+      ld.remove();
+      return { result, changed: before !== after };
+    });
+    const { url, html } = JSON.parse(sent.result);
+    if (sent.changed) throw new Error('the script changes the page it runs on');
+    if (!url.startsWith('http') || url.includes('#')) throw new Error(`the script sends the address "${url}"`);
+    if (!html.includes('{"@type":"Recipe"}') || !/<title>/.test(html)) throw new Error('the script leaves out the recipe or the title');
+    if (/<style|<svg|<script(?![^>]*ld\+json)/i.test(html)) throw new Error('the script sends code, styles or drawings');
+  });
+  await step('153d-save-from-safari-steps', async () => {
+    await page.locator(`${SAF} .page-content`).evaluate((e) => { e.scrollTop = e.scrollHeight; }); await page.waitForTimeout(300);
+  });
+  await step('153e-save-from-safari-turn-off', async () => {
+    await page.locator(`${SAF} .ck-share-off .list-button`).tap(); await page.waitForTimeout(500);
+    await page.locator('.dialog.modal-in .dialog-button', { hasText: 'Turn Off' }).tap(); await page.waitForTimeout(700);
+    if (!(await page.locator(`${SAF} .ck-share-make`).count()) || (await page.locator(`${SAF} .ck-share-copy, ${SAF} .ck-share-off`).count())) throw new Error('turning it off leaves the address on the page');
+    if (await page.evaluate(() => localStorage.getItem('cookbook.shareAddress'))) throw new Error('the phone still keeps the address');
   });
   await page.locator('.view.tab-active .page-current .navbar .back').tap(); await page.waitForTimeout(800);
   // #14 feedback, on the imported recipes (the demo backend keeps them until the page reloads): a lower-case title got

@@ -12,6 +12,7 @@ import DuplicatesPage from './pages/DuplicatesPage';
 import SettingsPage from './pages/SettingsPage';
 import StyleGuidePage from './pages/StyleGuidePage';
 import PrepearImportPage from './pages/PrepearImportPage';
+import SaveFromSafariPage from './pages/SaveFromSafariPage';
 import FontPage from './pages/FontPage';
 
 const routes = [
@@ -28,6 +29,7 @@ const routes = [
   { path: '/settings/', component: SettingsPage },
   { path: '/settings/style-guide/', component: StyleGuidePage },
   { path: '/settings/prepear/', component: PrepearImportPage },
+  { path: '/settings/safari/', component: SaveFromSafariPage },
   { path: '/settings/font/', component: FontPage },
   { path: '/settings/types/', component: RecipeTypesPage },
   { path: '/settings/smart/', component: SmartCookbooksPage },

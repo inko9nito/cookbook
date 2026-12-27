@@ -84,6 +84,8 @@ export default function SettingsPage() {
           (the Style Guide). The grocery stores live on the Groceries tab now (issue #129) */}
       <List strongIos insetIos dividersIos className="ck-settings-places">
         {admin && <ListItem link="/settings/prepear/" title="Import" />}
+        {/* issue #153: Save to Cookbook in Safari's share sheet, through a shortcut (the admin's for now, like links) */}
+        {admin && <ListItem link="/settings/safari/" title="Save from Safari" />}
         {/* issue #69: the recipe types (Soup, Dessert…), the user's own list */}
         <ListItem link="/settings/types/" title="Recipe Types" />
         {/* issue #69: every smart cookbook and its rules */}

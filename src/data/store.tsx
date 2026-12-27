@@ -16,6 +16,7 @@ import type { Planned } from '../lib/planner';
 import type { GroceryItem } from '../lib/groceries';
 import { isNamed, nameOf, namesMap, type GroceryName } from '../lib/grocery-names';
 import { pendingChanges, upsert } from './pending';
+import { forgetShareAddress } from './share';
 import { tell } from '../components/ui/toast';
 
 const RECIPES = ['recipes'] as const;
@@ -33,6 +34,10 @@ const queryClient = new QueryClient({
   },
 });
 
+// issue #153: a recipe can come in from Safari's share sheet while the app is in the background, so coming back to the
+// app always looks for new ones, however recently it last did
+queryClient.setQueryDefaults(RECIPES, { refetchOnWindowFocus: 'always' });
+
 const persister = createAsyncStoragePersister({
   storage: { getItem: (k) => get(k), setItem: (k, v) => set(k, v), removeItem: (k) => del(k) },
   key: 'cookbook.cache',
@@ -40,6 +45,7 @@ const persister = createAsyncStoragePersister({
 
 /** Forget everything cached (on sign-out). */
 export async function clearCache() {
+  forgetShareAddress();
   queryClient.clear();
   await persister.removeClient();
 }

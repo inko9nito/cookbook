@@ -2965,10 +2965,11 @@ async function swipeLeft(ctx, page, locator) {
     if (await page.locator('.toast.modal-in').count()) throw new Error('Cancel said something');
   });
 
-  // Issue #38: a recipe is rated from its stars, in a menu of 5 to 1; its tile shows them
-  const rateRows = () => page.locator('.popover.modal-in li').evaluateAll((ls) => ls.map((l) => (l.querySelector('.ck-stars')?.getAttribute('aria-label') ?? l.querySelector('.item-title').textContent.trim()) + (l.querySelector('.ck-menu-check svg') ? '*' : '')));
+  // Issue #38: a recipe is rated from its stars, in a sheet that says what each rating means; its tile shows the stars
+  const RATE = '.sheet-modal.modal-in.ck-rate-sheet';
+  const rateRows = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelectorAll('.ck-stars .on').length} ${l.querySelector('.item-title').firstChild.textContent.trim()}${l.querySelector('.item-after svg') ? '*' : ''}`));
   const rateTile = () => page.locator(`${CUR} .ck-card`, { hasText: 'Mustard Dill' });
-  const RATE_STARS = ['5 of 5 stars', '4 of 5 stars', '3 of 5 stars', '2 of 5 stars', '1 of 5 stars'];
+  const RATE_ROWS = ['5 Favorite', '4 Really good', '3 Good', '2 Just OK', '1 Not for me'];
   await step('38a-unrated', async () => {
     if (await rateTile().locator('.ck-stars').count()) throw new Error('an unrated tile shows stars');
     await rateTile().tap(); await page.waitForTimeout(1000);
@@ -2977,33 +2978,36 @@ async function swipeLeft(ctx, page, locator) {
     const box = await button.boundingBox();
     if (box.height < 44 || box.width < 44) throw new Error(`the rating is ${box.width.toFixed(0)} × ${box.height.toFixed(0)}px to tap`);
   });
-  await step('38b-rate-menu', async () => {
-    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(500);
+  await step('38b-rate-sheet', async () => {
+    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
     const rows = await rateRows();
-    if (rows.join('|') !== RATE_STARS.join('|')) throw new Error(`the rating menu reads ${rows.join(' | ')}`);
+    if (rows.join('|') !== RATE_ROWS.join('|')) throw new Error(`the rating sheet reads ${rows.join(' | ')}`);
+    if ((await page.locator(`${RATE} .item-footer`).allTextContents()).filter((t) => t.trim()).length !== 5) throw new Error('a rating doesn’t say what it means');
+    if (await page.locator(`${RATE} .toolbar .right a`).count()) throw new Error('an unrated recipe offers Clear');
   });
   await step('38c-rated', async () => {
-    await page.locator('.popover.modal-in li').nth(1).locator('a').tap(); await page.waitForTimeout(700);
+    await page.locator(`${RATE} li`, { hasText: 'Really good' }).locator('a').tap(); await page.waitForTimeout(800);
+    if (await page.locator(RATE).count()) throw new Error('picking a rating leaves the sheet open');
     if ((await page.locator(`${CUR} .ck-rate-button b`).textContent()) !== '4.0') throw new Error('picking 4 stars doesn’t show 4.0');
     if ((await page.locator(`${CUR} .ck-rate-button .ck-stars .on`).count()) !== 4) throw new Error('picking 4 stars doesn’t fill 4');
     const [number, title] = await page.evaluate((cur) => ['.ck-rate-button b', '.ck-recipe-title'].map((s) => getComputedStyle(document.querySelector(`${cur} ${s}`)).color), CUR);
     if (number !== title) throw new Error(`a rating is ${number}, not the text colour (only Rate is Tomato)`);
   });
-  await step('38d-rate-menu-rated', async () => {
-    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(500);
+  await step('38d-rate-sheet-rated', async () => {
+    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
     const rows = await rateRows();
-    if (rows.join('|') !== [RATE_STARS[0], `${RATE_STARS[1]}*`, ...RATE_STARS.slice(2), 'Clear rating'].join('|')) throw new Error(`rated 4, the menu reads ${rows.join(' | ')}`);
+    if (rows.join('|') !== RATE_ROWS.map((r) => (r === '4 Really good' ? `${r}*` : r)).join('|')) throw new Error(`rated 4, the sheet reads ${rows.join(' | ')}`);
   });
-  await step('38e-rated-tile', async () => {
-    await closeMenu();
+  await step('38e-rating-cleared', async () => {
+    await page.locator(`${RATE} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(800);
+    if (await page.locator(RATE).count()) throw new Error('Clear leaves the sheet open');
+    if ((await page.locator(`${CUR} .ck-rate-button b`).textContent()) !== 'Rate') throw new Error('Clear leaves a rating');
+  });
+  await step('38f-rated-tile', async () => {
+    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
+    await page.locator(`${RATE} li`, { hasText: 'Favorite' }).locator('a').tap(); await page.waitForTimeout(800);
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
-    if ((await rateTile().locator('.ck-stars .on').count()) !== 4) throw new Error('the tile doesn’t show the 4 stars');
-  });
-  await step('38f-rating-cleared', async () => {
-    await rateTile().tap(); await page.waitForTimeout(1000);
-    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(500);
-    await page.locator(MENU_ROW, { hasText: 'Clear rating' }).tap(); await page.waitForTimeout(700);
-    if ((await page.locator(`${CUR} .ck-rate-button b`).textContent()) !== 'Rate') throw new Error('Clear rating leaves a rating');
+    if ((await rateTile().locator('.ck-stars .on').count()) !== 5) throw new Error('the tile doesn’t show the 5 stars');
   });
 
   // Issue #58: Settings → Duplicates (?dupes adds a second Tahini Sauce, by name, and a second Corn pudding, by its ingredients)

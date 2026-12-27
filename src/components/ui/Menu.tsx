@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { List, ListItem, Popover } from 'framework7-react';
 import { Check, type LucideIcon } from 'lucide-react';
-import Stars from './Stars';
 
 /**
  * Every options menu and choice menu in the app (issue #39): an iOS pull-down menu (a Framework7 Popover) from the
@@ -12,8 +11,6 @@ import Stars from './Stars';
  */
 export type MenuItem = {
   label: string;
-  /** a rating (issue #38): this many stars shown instead of the label */
-  stars?: number;
   icon?: LucideIcon;
   onClick?: () => void;
   /** deletes or clears: red, and last */
@@ -109,11 +106,10 @@ export default function Menu({ opened, onClosed, title, centered, groups }: Prop
               link
               noChevron
               popoverClose
-              title={i.stars ? undefined : i.label}
+              title={i.label}
               className={`${i.danger ? 'ck-menu-danger' : ''} ${i.disabled ? 'disabled' : ''}`}
               onClick={i.onClick}
             >
-              {!!i.stars && <span slot="title"><Stars rating={i.stars} size={22} /></span>}
               {anyCheck && <span slot="media" className="ck-menu-check">{i.checked && <Check {...iconProps} />}</span>}
               {i.icon && <span slot="after"><i.icon {...iconProps} /></span>}
             </ListItem>

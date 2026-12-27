@@ -5,10 +5,11 @@ import {
 } from 'framework7-react';
 import {
   BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, ChevronDown, ChevronRight, ExternalLink,
-  Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Merge, Trash2, PenLine, RefreshCw, Play, StarOff,
+  Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Merge, Trash2, PenLine, RefreshCw, Play,
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import Stars from '../components/ui/Stars';
+import RateSheet from '../components/RateSheet';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
 import AddToCookbookPopup from '../components/AddToCookbookPopup';
@@ -118,8 +119,6 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const [scaleOpen, setScaleOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
-  // the rating its menu opened with, so the menu doesn't change shape as it closes on a new one
-  const [ratedAs, setRatedAs] = useState(0);
   const [mealFor, setMealFor] = useState<Day | null>(null);
   const [addingToCookbook, setAddingToCookbook] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
@@ -263,10 +262,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
             <Link
               noLinkClass
               className="ck-rate-button"
-              onClick={() => {
-                setRatedAs(recipe.rating);
-                setRateOpen(true);
-              }}
+              onClick={() => setRateOpen(true)}
               aria-label={recipe.rating ? `Rated ${recipe.rating} of 5 stars, change the rating` : 'Rate this recipe'}
             >
               <b>{recipe.rating ? recipe.rating.toFixed(1) : 'Rate'}</b>
@@ -503,21 +499,8 @@ export default function RecipePage({ f7route, f7router }: Props) {
       <AddRecipePopup recipe={addingToList ? recipe : null} servings={Math.round(recipe.servings * factor * 100) / 100} onClosed={() => setAddingToList(false)} />
 
       {/* issue #38: the rating, from its stars at the top of the page */}
-      <Menu
-        key="rate-menu"
-        opened={rateOpen}
-        onClosed={() => setRateOpen(false)}
-        groups={[
-          [5, 4, 3, 2, 1].map((n) => ({
-            label: `${n} ${n === 1 ? 'star' : 'stars'}`,
-            stars: n,
-            // no column for the ✓ until there's one to tick
-            checked: ratedAs ? ratedAs === n : undefined,
-            onClick: () => recipe.rating !== n && saveRecipe({ ...recipe, rating: n }),
-          })),
-          [ratedAs > 0 && { label: 'Clear rating', icon: StarOff, danger: true, onClick: () => saveRecipe({ ...recipe, rating: 0 }) }],
-        ]}
-      />
+      <RateSheet key="rate" opened={rateOpen} rating={recipe.rating} onRate={(rating) => saveRecipe({ ...recipe, rating })} onClosed={() => setRateOpen(false)} />
+
       {/* issue #153: Fill it in, on a bookmark: read the page again (reading links is the admin's, #146), or type it in */}
       <Menu
         key="fill-menu"

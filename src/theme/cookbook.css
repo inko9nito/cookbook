@@ -631,6 +631,9 @@ html.ios .searchbar {
   --f7-list-item-footer-text-color: var(--ck-muted);
 }
 .list.ck-rate-list .item-media { align-self: center; }
+/* Favorite, the top row: a soft Tomato card, its text still in line with the other rows */
+.list.ck-rate-list li.ck-rate-five { border-radius: 14px; background-color: var(--ck-accent-tint); margin: 0 -12px 6px; --f7-list-item-padding-horizontal: 12px; --f7-list-item-footer-text-color: var(--ck-fg2); /* --ck-muted is too faint on the tint */ }
+.list.ck-rate-list li.ck-rate-five .item-inner::after { display: none; }
 .list.ck-rate-list .item-after { color: var(--ck-accent-ink); }
 
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */
@@ -840,6 +843,8 @@ swiper-container.ck-hero-swiper {
 .ck-stars { display: inline-flex; gap: 2px; }
 .ck-stars svg { fill: var(--ck-strong); }
 .ck-stars svg.on { fill: var(--ck-fg); }
+/* five stars stand out from the rest: a favorite, in Tomato, wherever it shows (#38) */
+.ck-stars.ck-stars-five svg.on { fill: var(--ck-accent); }
 .ck-actions4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .ck-action { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ck-fg2); }
 .ck-action-icon { width: 44px; height: 44px; border-radius: 9999px; display: grid; place-items: center; background-color: var(--ck-soft); color: var(--ck-fg); }

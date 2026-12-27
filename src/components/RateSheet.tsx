@@ -44,7 +44,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
       <div className="ck-rate-sheet-body">
         <List dividers className="ck-rate-list">
           {RATINGS.map((r) => (
-            <ListItem key={r.stars} link noChevron sheetClose title={r.name} footer={r.means} onClick={() => r.stars !== rating && onRate(r.stars)}>
+            <ListItem key={r.stars} className={r.stars === 5 ? 'ck-rate-five' : ''} link noChevron sheetClose title={r.name} footer={r.means} onClick={() => r.stars !== rating && onRate(r.stars)}>
               <span slot="media">
                 <Stars rating={r.stars} size={18} />
               </span>

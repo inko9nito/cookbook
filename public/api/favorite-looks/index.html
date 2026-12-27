@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Favorite looks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Parkinsans;font-weight:300 800;src:url(/fonts/parkinsans-latin.woff2) format('woff2')}
+:root{color-scheme:light;--bg:#fff;--ink:#222;--soft:#5a5759;--card:#f4f4f5;--hot:#e4572e;--view:#fbe4dc}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1c1a1b;--ink:#f5f2f1;--soft:#bdb7b6;--card:#2a2728;--view:#33201a}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Parkinsans,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1160px;margin:auto;padding:28px 16px 48px}
+h1{font-size:clamp(32px,7vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:22px;margin:34px 0 14px}
+p{margin:0;color:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.card{padding:0;text-align:left;background:var(--card);border-radius:22px;overflow:hidden;display:block}
+.card img{display:block;width:100%;height:auto;aspect-ratio:393/272}
+.card span{display:block;padding:12px 16px 16px}
+b{display:block;font-size:18px;font-weight:600}
+small{font-size:15px;color:var(--soft)}
+#view{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--view);color:var(--ink)}
+#view[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#view::backdrop{background:var(--view)}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px 8px 20px}
+header div{flex:1}
+header b{line-height:1.2}
+.round{width:44px;height:44px;border-radius:50%;background:var(--bg);display:grid;place-items:center;flex:none}
+.round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.round:disabled{opacity:.35;cursor:default}
+#rail{display:flex;min-height:0;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+#rail::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;grid-template-rows:minmax(0,1fr);scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;padding:4px 16px}
+.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:393/660;border-radius:26px;box-shadow:0 10px 30px rgba(60,20,5,.22)}
+footer{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+.seg{display:flex;background:var(--bg);border-radius:99px;padding:4px;flex:0 1 320px}
+.seg button{flex:1;min-height:40px;border-radius:99px;font-size:15px;font-weight:500;padding:0 6px;white-space:nowrap}
+.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.js #strips,html:not(.js) .needs{display:none}.strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;-webkit-overflow-scrolling:touch}figure{margin:0;flex:0 0 86%;max-width:360px;scroll-snap-align:center}figure img{display:block;width:100%;border-radius:24px}figcaption{font-weight:600;padding:8px 4px}
+</style></head><body>
+<main>
+<h1>Favorite looks</h1>
+<p class="needs">Tap one to enlarge it, then swipe to the next.</p>
+<h2 class="needs">With personality</h2><div class="grid" id="fun"></div>
+<h2 class="needs">Simple</h2><div class="grid" id="plain"></div>
+<div id="strips"><h2>In a list</h2><div class="strip"><figure><img id="D-list" src="D-list.jpg" alt="D. First prize"><figcaption>D. First prize</figcaption></figure><figure><img id="E-list" src="E-list.jpg" alt="E. Superstar"><figcaption>E. Superstar</figcaption></figure><figure><img id="F-list" src="F-list.jpg" alt="F. Licked the plate"><figcaption>F. Licked the plate</figcaption></figure><figure><img id="G-list" src="G-list.jpg" alt="G. Chef’s kiss"><figcaption>G. Chef’s kiss</figcaption></figure><figure><img id="H-list" src="H-list.jpg" alt="H. Love it"><figcaption>H. Love it</figcaption></figure><figure><img id="A-list" src="A-list.jpg" alt="A. Tomato stars"><figcaption>A. Tomato stars</figcaption></figure><figure><img id="B-list" src="B-list.jpg" alt="B. Gold stars"><figcaption>B. Gold stars</figcaption></figure><figure><img id="C-list" src="C-list.jpg" alt="C. Favorite badge"><figcaption>C. Favorite badge</figcaption></figure></div><h2>On a recipe</h2><div class="strip"><figure><img id="D-recipe" src="D-recipe.jpg" alt="D. First prize"><figcaption>D. First prize</figcaption></figure><figure><img id="E-recipe" src="E-recipe.jpg" alt="E. Superstar"><figcaption>E. Superstar</figcaption></figure><figure><img id="F-recipe" src="F-recipe.jpg" alt="F. Licked the plate"><figcaption>F. Licked the plate</figcaption></figure><figure><img id="G-recipe" src="G-recipe.jpg" alt="G. Chef’s kiss"><figcaption>G. Chef’s kiss</figcaption></figure><figure><img id="H-recipe" src="H-recipe.jpg" alt="H. Love it"><figcaption>H. Love it</figcaption></figure><figure><img id="A-recipe" src="A-recipe.jpg" alt="A. Tomato stars"><figcaption>A. Tomato stars</figcaption></figure><figure><img id="B-recipe" src="B-recipe.jpg" alt="B. Gold stars"><figcaption>B. Gold stars</figcaption></figure><figure><img id="C-recipe" src="C-recipe.jpg" alt="C. Favorite badge"><figcaption>C. Favorite badge</figcaption></figure></div><h2>Rating sheet</h2><div class="strip"><figure><img id="D-sheet" src="D-sheet.jpg" alt="D. First prize"><figcaption>D. First prize</figcaption></figure><figure><img id="E-sheet" src="E-sheet.jpg" alt="E. Superstar"><figcaption>E. Superstar</figcaption></figure><figure><img id="F-sheet" src="F-sheet.jpg" alt="F. Licked the plate"><figcaption>F. Licked the plate</figcaption></figure><figure><img id="G-sheet" src="G-sheet.jpg" alt="G. Chef’s kiss"><figcaption>G. Chef’s kiss</figcaption></figure><figure><img id="H-sheet" src="H-sheet.jpg" alt="H. Love it"><figcaption>H. Love it</figcaption></figure><figure><img id="A-sheet" src="A-sheet.jpg" alt="A. Tomato stars"><figcaption>A. Tomato stars</figcaption></figure><figure><img id="B-sheet" src="B-sheet.jpg" alt="B. Gold stars"><figcaption>B. Gold stars</figcaption></figure><figure><img id="C-sheet" src="C-sheet.jpg" alt="C. Favorite badge"><figcaption>C. Favorite badge</figcaption></figure></div></div>
+</main>
+<dialog id="view" aria-label="Enlarged look">
+<header><div aria-live="polite"><b id="name"></b><small id="says"></small></div><button class="round" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+<div id="rail" tabindex="0" aria-label="Looks, swipe sideways"></div>
+<footer><button class="round" id="prev" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div class="seg" role="group" aria-label="Screen"><button data-s="list" aria-pressed="true">List</button><button data-s="recipe" aria-pressed="false">Recipe</button><button data-s="sheet" aria-pressed="false">Rating</button></div>
+<button class="round" id="next" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></footer>
+</dialog>
+<script>
+{
+document.documentElement.classList.add('js');
+const T={D:"D-thumb.jpg",E:"E-thumb.jpg",F:"F-thumb.jpg",G:"G-thumb.jpg",H:"H-thumb.jpg",A:"A-thumb.jpg",B:"B-thumb.jpg",C:"C-thumb.jpg"};
+const L=[['D','First prize','“Best in show”'],['E','Superstar','“Never lets me down”'],['F','Licked the plate','“Not a crumb left”'],['G','Chef’s kiss','“Perfect as it is”'],['H','Love it','“Can’t stop making it”'],['A','Tomato stars','Five stars in the app’s own color'],['B','Gold stars','Five stars in gold, a new color'],['C','Favorite badge','A small badge in place of the stars']];
+const $=i=>document.getElementById(i),view=$('view'),rail=$('rail'),segs=[...document.querySelectorAll('.seg button')];
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+let at=0,screen='list';
+const card=([id,n,t],i)=>`<button class="card" data-i="${i}"><img src="${T[id]}" width="786" height="544" alt=""><span><b>${id}. ${n}</b><small>${t}</small></span></button>`;
+$('fun').innerHTML=L.slice(0,5).map(card).join('');
+$('plain').innerHTML=L.slice(5).map((l,i)=>card(l,i+5)).join('');
+rail.innerHTML=L.map(([id,n])=>`<div class="slide"><img width="786" height="1320" alt="${id}. ${n}"></div>`).join('');
+const imgs=[...rail.querySelectorAll('img')];
+const pics=()=>imgs.forEach((m,i)=>{m.src=$(`${L[i][0]}-${screen}`).src});
+const label=()=>{const [id,n,t]=L[at];$('name').textContent=`${id}. ${n}`;$('says').textContent=t;$('prev').disabled=!at;$('next').disabled=at===L.length-1};
+const go=(i,smooth)=>{at=Math.max(0,Math.min(L.length-1,i));rail.scrollTo({left:at*rail.clientWidth,behavior:smooth&&!calm.matches?'smooth':'auto'});label()};
+document.querySelectorAll('.card').forEach(c=>c.addEventListener('click',()=>{pics();view.showModal();go(+c.dataset.i);rail.focus({preventScroll:true})}));
+rail.addEventListener('scroll',()=>{const i=Math.round(rail.scrollLeft/rail.clientWidth);if(view.open&&i!==at&&L[i]){at=i;label()}},{passive:true});
+segs.forEach(b=>b.addEventListener('click',()=>{screen=b.dataset.s;segs.forEach(x=>x.setAttribute('aria-pressed',x===b));pics()}));
+$('prev').addEventListener('click',()=>go(at-1,true));$('next').addEventListener('click',()=>go(at+1,true));
+$('close').addEventListener('click',()=>view.close());
+view.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();go(at+d,true)}});
+addEventListener('resize',()=>view.open&&go(at));
+}
+</script></body></html>

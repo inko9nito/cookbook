@@ -1726,7 +1726,7 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('13i-recipe-no-time', async () => {
     await page.locator('.view.tab-active .page-current .ck-card', { hasText: 'Sample green salad' }).tap(); await page.waitForTimeout(1000);
-    const time = (await page.locator('.view.tab-active .page-current .ck-stats > div').nth(2).locator('b').textContent()).trim();
+    const time = (await page.locator('.view.tab-active .page-current .ck-stats > div').nth(0).locator('b').textContent()).trim();
     if (time !== '–') throw new Error(`no time set reads "${time}" on the recipe page, expected a dash`);
   });
   await page.locator('.navbar-current .link.back, .view.tab-active .page-current .navbar .link.back').first().tap(); await page.waitForTimeout(900);
@@ -3031,13 +3031,13 @@ async function swipeLeft(ctx, page, locator) {
     if (await page.locator(`${CUR} .ck-stats .ck-chef`).count()) throw new Error('the row has a chef as well as the photo');
     if (!(await page.locator(`${CUR} .ck-recipe-chef:not(.ck-chef-kiss)`).count())) throw new Error('4 stars put no chef on the recipe page');
     // what it means is the answer, not a label: the text colour, bolder and bigger, on the same line as the labels
-    const [says, ...labels] = await page.locator(`${CUR} .ck-stats span:last-child`).evaluateAll((ls) => ls.map((l) => {
+    const [says, ...labels] = (await page.locator(`${CUR} .ck-stats span:last-child`).evaluateAll((ls) => ls.map((l) => {
       const s = getComputedStyle(l), end = l.appendChild(document.createElement('i'));
       end.style.cssText = 'display: inline-block; width: 0; height: 0';
       const line = end.getBoundingClientRect().bottom;
       end.remove();
       return { color: s.color, size: parseFloat(s.fontSize), weight: +s.fontWeight, line };
-    }));
+    }))).reverse(); // the rating is last, under the chef on the photo
     const text = await page.locator(`${CUR} .ck-recipe-title`).evaluate((t) => getComputedStyle(t).color);
     if (labels.length !== 2 || says.color !== text || labels.some((l) => l.color === text || l.size >= says.size || l.weight >= says.weight || Math.abs(l.line - says.line) > 1)) throw new Error(`what the rating means reads like a label: ${JSON.stringify([says, ...labels])}`);
   });

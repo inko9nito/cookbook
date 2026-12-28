@@ -280,7 +280,17 @@ export default function RecipePage({ f7route, f7router }: Props) {
 
         <div className="ck-stats">
           <div>
-            {/* issue #38: tap to rate; empty stars and How was it? until then. No chef here: he's on the photo */}
+            {/* no time set: a dash (#14 feedback: "0m" read as instant) */}
+            <b>{recipe.minutes > 0 ? formatMinutes(recipe.minutes).replace(' hr ', 'h ').replace(' min', 'm').replace(' hr', 'h') : '–'}</b>
+            <span>Total time</span>
+          </div>
+          <div>
+            <b>{recipe.timesMade}×</b>
+            <span>Made it</span>
+          </div>
+          <div>
+            {/* issue #38: tap to rate; empty stars and How was it? until then. No chef here: he's on the photo,
+                just above, which is why the rating is on the right */}
             <Link
               noLinkClass
               className="ck-rate-button"
@@ -293,15 +303,6 @@ export default function RecipePage({ f7route, f7router }: Props) {
               <Stars rating={rating} size={15} landing={landing} />
               <span>{rating ? ratingName(rating) : 'How was it?'}</span>
             </Link>
-          </div>
-          <div>
-            <b>{recipe.timesMade}×</b>
-            <span>Made it</span>
-          </div>
-          <div>
-            {/* no time set: a dash (#14 feedback: "0m" read as instant) */}
-            <b>{recipe.minutes > 0 ? formatMinutes(recipe.minutes).replace(' hr ', 'h ').replace(' min', 'm').replace(' hr', 'h') : '–'}</b>
-            <span>Total time</span>
           </div>
         </div>
 

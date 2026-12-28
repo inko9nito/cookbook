@@ -5,6 +5,7 @@ import {
 } from 'framework7-react';
 import { Ban, Check, ChefHat } from 'lucide-react';
 import { photoStyle } from './ui/photo';
+import { LittleChef } from './ui/Chef';
 import { typeIcon } from './ui/typeIcons';
 import { useStore } from '../data/store';
 import { emptyCookbook, recipeCount, type Cookbook } from '../lib/cookbook';
@@ -142,11 +143,17 @@ const nextOf = (state: InOut): InOut => (state === null ? 'in' : state === 'in' 
 
 /**
  * A choice on a rule's page: its name (an icon before it for a type), how many recipes it matches, ✓ when it's in, ⊘
- * when it's left out. A function, not a component: Framework7's List only lays out its own ListItems as rows.
+ * when it's left out; a rating's chef (#38) comes after its name. A function, not a component: Framework7's List only lays out its own ListItems as rows.
  */
-function choice({ key, label, count, state, icon: Icon, iconSpace, any, onClick }: { key: string; label: string; count: number; state: InOut; icon?: ReturnType<typeof typeIcon>; iconSpace?: boolean; any?: boolean; onClick: () => void }) {
+function choice({ key, label, chef, count, state, icon: Icon, iconSpace, any, onClick }: { key: string; label: string; chef?: number; count: number; state: InOut; icon?: ReturnType<typeof typeIcon>; iconSpace?: boolean; any?: boolean; onClick: () => void }) {
   return (
-    <ListItem key={key} link="#" noChevron title={label} after={String(count)} className={`ck-choice${state ? ` ck-choice-is-${state}` : ''}${any ? ' ck-choice-any' : ''}`} onClick={onClick}>
+    <ListItem key={key} link="#" noChevron title={chef ? undefined : label} after={String(count)} className={`ck-choice${state ? ` ck-choice-is-${state}` : ''}${any ? ' ck-choice-any' : ''}`} onClick={onClick}>
+      {chef && (
+        <span slot="title" className="ck-choice-rating">
+          {label}
+          <LittleChef rating={chef} />
+        </span>
+      )}
       <span slot="media" className="ck-choice-media">
         {state === 'in' ? (
           <Check size={18} strokeWidth={2.25} className="ck-choice-check" role="img" aria-label="In" />
@@ -296,16 +303,16 @@ function FilterStep({ f7route, f7router }: { f7route?: { params: { field: Field 
       </BlockFooter>,
     ];
   } else {
-    const choices: { label: string; patch: Partial<Smart>; on: boolean }[] =
+    const choices: { label: string; chef?: number; patch: Partial<Smart>; on: boolean }[] =
       field === 'time'
         ? [15, 30, 45, 60, 120].map((m) => ({ label: `${minutesText(m)} or less`, patch: { maxMinutes: m }, on: s.smart.maxMinutes === m }))
         : field === 'rating'
-          ? [2, 3, 4, 5].map((x) => ({ label: x === 5 ? '5 stars' : `${x}+ stars`, patch: { minRating: x }, on: s.smart.minRating === x }))
+          ? [2, 3, 4, 5].map((x) => ({ label: x === 5 ? '5 stars' : `${x}+ stars`, chef: x, patch: { minRating: x }, on: s.smart.minRating === x }))
           : (['never', 1, 3, 5] as const).map((m) => ({ label: ROW_TEXT.made({ ...emptySmart(), made: m }), patch: { made: m }, on: s.smart.made === m }));
     body = (
       <List key="choices" strongIos insetIos dividersIos className="ck-choices">
         {anyRow}
-        {choices.map((c) => choice({ key: c.label, label: c.label, count: count(c.patch), state: c.on ? 'in' : null, onClick: () => s.set(c.on ? ANY[field] : c.patch) }))}
+        {choices.map((c) => choice({ key: c.label, label: c.label, chef: c.chef, count: count(c.patch), state: c.on ? 'in' : null, onClick: () => s.set(c.on ? ANY[field] : c.patch) }))}
       </List>
     );
   }

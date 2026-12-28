@@ -112,20 +112,18 @@ export function linkIn(text: string): string | null {
   return found ? found.replace(/[).,;!?'"’”]+$/, '') : null;
 }
 
-/** Two links to the same page: the same address without its scheme, "www.", tracking bits (utm_…) or a trailing slash. */
-export function sameLink(a: string, b: string): boolean {
-  const key = (u: string) => {
-    try {
-      const url = new URL(u);
-      for (const k of [...url.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_|ref$|igsh)/i.test(k)) url.searchParams.delete(k);
-      url.hash = '';
-      return `${url.hostname.replace(/^www\./, '')}${url.pathname.replace(/\/+$/, '')}${url.search}`.toLowerCase();
-    } catch {
-      return u.trim().toLowerCase();
-    }
-  };
-  return key(a) === key(b);
+/** A link as compared, so two to the same page are the same: the address without its scheme, "www.", tracking bits (utm_…) or a trailing slash. */
+export function linkKey(u: string): string {
+  try {
+    const url = new URL(u);
+    for (const k of [...url.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_|ref$|igsh)/i.test(k)) url.searchParams.delete(k);
+    url.hash = '';
+    return `${url.hostname.replace(/^www\./, '')}${url.pathname.replace(/\/+$/, '')}${url.search}`.toLowerCase();
+  } catch {
+    return u.trim().toLowerCase();
+  }
 }
+export const sameLink = (a: string, b: string): boolean => linkKey(a) === linkKey(b);
 
 const minutes = (n: number | null) => (n && n > 0 ? Math.min(100000, Math.round(n)) : 0);
 

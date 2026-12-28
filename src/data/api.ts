@@ -280,7 +280,24 @@ const withDupes = (list: Recipe[]): Recipe[] => {
     },
   ];
 };
-let demoRecipes: Recipe[] = demoEmpty ? [] : demoDupes ? withDupes(demoRecipesSeed()) : demoRecipesSeed();
+// `?many` (the demo only, for the UI check): 300 recipes, each with a link and its own words, as in a real library, so
+// what slows down as recipes add up shows here too
+const demoMany = typeof location !== 'undefined' && new URLSearchParams(location.search).has('many');
+const withMany = (list: Recipe[]): Recipe[] => [
+  ...list,
+  ...Array.from({ length: 300 - list.length }, (_, n): Recipe => {
+    const like = list[n % list.length];
+    return {
+      ...like,
+      id: `many-${n}`,
+      title: `${like.title} no. ${n} b`,
+      sourceUrl: `https://www.example.com/recipes/${n}/`,
+      ingredients: like.ingredients.map((i) => ({ ...i, id: `many-${n}-${i.id}`, name: `${i.name} ${n}`, raw: undefined })),
+      createdAt: '2025-06-01T10:00:00.000Z',
+    };
+  }),
+];
+let demoRecipes: Recipe[] = demoEmpty ? [] : demoDupes ? withDupes(demoRecipesSeed()) : demoMany ? withMany(demoRecipesSeed()) : demoRecipesSeed();
 let demoCookbooks: Cookbook[] = demoEmpty ? [] : demoCookbooksSeed();
 let demoPlanned: Planned[] = demoEmpty ? [] : demoPlannedSeed(today());
 let demoGroceries: GroceryItem[] = demoEmpty ? [] : demoGroceriesSeed(demoRecipes);
@@ -437,13 +454,21 @@ function demoPushTimers(): Map<string, TimerPush> {
  * `?slow` (the demo only, for the UI check): calls take as long as on the network, reads 0.3s and saves 1.2s (a save
  * writes in a transaction), so a list can be reloaded and come back while a save is still on its way (issue #25: a
  * cookbook just made vanished that way). The store also treats data as stale at once with it, as it is on the phone
- * after a minute.
+ * after a minute. `?slow=late` is the other way round (#38): a list is made at once and takes 3s to arrive, a save 0.3s,
+ * so a change can be saved and then the list from before it come in (a rating just given vanished from its tile).
  */
 export const demoSlow = isDemo && typeof location !== 'undefined' && new URLSearchParams(location.search).has('slow');
+const demoLate = demoSlow && new URLSearchParams(location.search).get('slow') === 'late';
 const slowly = (b: Backend): Backend =>
   Object.fromEntries(
     Object.entries(b).map(([name, call]) => [name, async (...args: unknown[]) => {
-      await new Promise((r) => setTimeout(r, /^(list|get|kept)/.test(name) ? 300 : 1200));
+      const reads = /^(list|get|kept)/.test(name);
+      if (demoLate && reads) {
+        const list = structuredClone(await (call as (...a: unknown[]) => unknown)(...args));
+        await new Promise((r) => setTimeout(r, 3000));
+        return list;
+      }
+      await new Promise((r) => setTimeout(r, reads || demoLate ? 300 : 1200));
       return (call as (...a: unknown[]) => unknown)(...args);
     }]),
   ) as Backend;

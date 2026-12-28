@@ -86,8 +86,6 @@ export default function RecipesPage({ f7router }: Props) {
     const id = typeOf(r, types)?.id ?? NO_TYPE;
     typeCountsShown.set(id, (typeCountsShown.get(id) ?? 0) + 1);
   }
-  const ratingCounts = new Map<number, number>();
-  for (const r of recipes) if (ofType(r) && hasTags(r)) ratingCounts.set(r.rating, (ratingCounts.get(r.rating) ?? 0) + 1);
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
@@ -197,7 +195,7 @@ export default function RecipesPage({ f7router }: Props) {
       <Block key="grid" className="ck-card-grid">
         <div className="grid grid-cols-2 grid-gap">
           {found.map((r) => (
-            <RecipeCard key={r.id} recipe={r} onHold={() => setHeld(r)} />
+            <RecipeCard key={r.id} recipe={r} onHold={setHeld} />
           ))}
         </div>
       </Block>
@@ -261,7 +259,6 @@ export default function RecipesPage({ f7router }: Props) {
         key="rating-sheet"
         opened={ratingOpen}
         picked={ratings}
-        counts={ratingCounts}
         onPick={(filterRatings) => changeSettings({ filterRatings })}
         onClosed={() => setRatingOpen(false)}
       />

@@ -48,6 +48,7 @@
   --ck-accent-on-dark: #f2805c; /* Tomato for text on the dark toast (Undo): passes 4.5:1 on --ck-fg */
   --ck-accent-tint: color-mix(in srgb, var(--ck-accent) 13%, var(--ck-surface));
   --ck-kiss-cheek: #ff9d86; /* the blush on the chef's kiss sticker (#38) */
+  --ck-chef-line: #acacb3; /* the small rating chef's outline (#38): between the empty stars and the text greys */
   --ck-error: #d1291f; /* also the destructive red (Delete, Discard): 5.2:1 on white, 4.8:1 on the grey page */
   /* The app's font (issue #135, replacing Fredoka and Nunito from issue #21, which started to look like Comic Sans):
      Parkinsans for both titles and buttons (--ck-font-display) and reading (--ck-font), at 90% of its size (it runs
@@ -615,38 +616,50 @@ html.ios .searchbar {
 /* the sheet's grabber, like cook mode's card: it swipes down to close. It sits in the header's top margin (Framework7
    pins the header to the sheet's top), so the title stays 24px from the edge (#55) */
 .sheet-modal.ck-type-sheet .ck-sheet-grabber,
-.sheet-modal.ck-rate-sheet .ck-sheet-grabber {
+.sheet-modal.ck-rating-sheet .ck-sheet-grabber,
+.sheet-modal.ck-star-sheet .ck-sheet-grabber {
   width: 36px; height: 5px; margin: 6px auto 0; border-radius: 9999px; background-color: var(--ck-strong);
 }
 
 .ck-type-tile.ck-type-tile-on { box-shadow: inset 0 0 0 2px var(--ck-accent); background-color: var(--ck-surface); }
 .ck-type-tile.ck-type-tile-on .ck-icon { color: var(--ck-accent-ink); }
 
-/* Rating a recipe (issue #38): a row per rating, its stars, then its name over what it means; ✓ on the one given */
-.sheet-modal.ck-rate-sheet .ck-rate-sheet-body { padding-top: var(--f7-toolbar-height); }
-.sheet-modal .list.ck-rate-list {
-  margin: 0 var(--ck-sheet-inset); padding-bottom: calc(var(--ck-sheet-inset) + var(--f7-safe-area-bottom) - 10px);
-  --f7-list-item-padding-horizontal: 0px;
-  --f7-list-item-title-font-weight: 600;
-  --f7-list-item-footer-font-size: 14px;
-  --f7-list-item-footer-text-color: var(--ck-muted);
+/* Rating a recipe (issue #38): one line saying what the rating means, over five big stars to slide along or tap (the
+   user's pick; the slide and the pops are approved exceptions). The chef after them changes his face as they light up. */
+.ck-star-top { padding: 0 var(--ck-sheet-inset); }
+.ck-star-words {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 8px;
+  margin: 13px 0 6px; font-size: 15px; line-height: 22px; color: var(--ck-fg2);
 }
-.list.ck-rate-list .item-media { align-self: center; }
-.list.ck-rate-list .item-media > span { display: flex; } /* no room for text under the stars, which set them above the name */
-/* Each row reaches 12px past its text on both sides with round corners, so a pressed row (soft grey) is a whole shape and
-   not a band cut off at the text; the lines between rows still end with the text. Only the rating given is tinted. */
-.list.ck-rate-list li { margin: 0 -12px; --f7-list-item-padding-horizontal: 12px; }
-.list.ck-rate-list .item-link { border-radius: 14px; --f7-list-link-pressed-bg-color: var(--ck-soft); }
-.list.ck-rate-list .item-inner::after { width: auto; right: 12px; }
-.list.ck-rate-list li.ck-rate-on .item-link:not(.active-state) { background-color: var(--ck-accent-tint); }
-.list.ck-rate-list li:is(.ck-rate-on, :has(.active-state)) { --f7-list-item-footer-text-color: var(--ck-fg2); } /* --ck-muted is too faint on the tint and the grey */
-/* no line along the edge of a tinted or pressed row */
-.list.ck-rate-list li:is(.ck-rate-on, :has(+ .ck-rate-on), :has(.active-state), :has(+ li .active-state)) .item-inner::after { display: none; }
-.list.ck-rate-list .item-after { align-self: center; color: var(--ck-accent-ink); }
-.list.ck-rate-list .item-after > span { display: flex; align-items: center; }
-.ck-rate-check { display: grid; width: 18px; }
-.ck-rate-count { margin-right: 10px; color: var(--ck-fg2); font-variant-numeric: tabular-nums; }
-.ck-kiss.ck-rate-kiss { width: 56px; height: 56px; margin: -10px 10px -10px 0; }
+.ck-star-words b { font-size: 16px; font-weight: 600; color: var(--ck-fg); }
+.ck-star-row {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 var(--ck-sheet-inset); padding-bottom: max(var(--ck-sheet-inset), var(--f7-safe-area-bottom));
+}
+.ck-star-scale { flex: 1; display: grid; grid-template-columns: 46px repeat(5, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ck-star-scale button { display: grid; place-items: center; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; -webkit-touch-callout: none; }
+.ck-star-scale button > .lucide { width: min(40px, 100%); height: 40px; fill: var(--ck-strong); }
+.ck-star-scale button.on > .lucide { fill: var(--ck-fg); }
+/* no rating, left of the stars: an outline, smaller and set apart, so it never reads as a sixth star; dark once picked */
+.ck-star-scale button.ck-star-none { justify-items: start; color: var(--ck-muted); }
+.ck-star-scale button.ck-star-none.ck-star-none-on { color: var(--ck-fg); }
+.ck-star-scale button.ck-star-none > .lucide { width: 32px; height: 32px; fill: none; }
+.ck-star-scale-five button.on > .lucide { fill: var(--ck-accent); }
+.ck-chef.ck-star-chef { flex: none; width: 62px; height: 62px; margin: -6px 0 -4px; }
+.ck-star-pop > .lucide { animation: ck-star-pop 320ms cubic-bezier(0.3, 1.6, 0.6, 1) both; animation-delay: inherit; }
+.ck-star-chef-pop { animation: ck-star-kiss 400ms cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+@keyframes ck-star-pop { from { transform: scale(0.6); } }
+@keyframes ck-star-kiss { from { transform: scale(0.5) rotate(-20deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ck-star-pop > .lucide, .ck-star-chef-pop { animation: none; }
+}
+
+/* Recipes' Rating filter (issue #38): the type sheet's tiles, Any rating across the top, then each rating's chef, name
+   and stars */
+.ck-type-tiles.ck-rating-tiles { padding-top: calc(var(--f7-toolbar-height) + 4px); }
+.ck-type-tile.ck-rating-any { grid-column: 1 / -1; min-height: 46px; padding: 0; }
+.ck-rating-tiles .ck-type-tile:not(.ck-rating-any) { min-height: 98px; }
+.ck-rating-tiles .ck-chef-small { width: 38px; height: 38px; }
 
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */
 .stepper.ck-stepper { gap: 10px; }
@@ -746,22 +759,39 @@ html.ios .subnavbar.ck-search-bar .searchbar { flex: none; width: auto; margin: 
   position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%;
   display: grid; place-items: center; background-color: var(--ck-overlay-button); color: var(--ck-surface);
 }
-/* The chef's kiss (issue #38): the sticker five stars earn, on the photo's bottom right corner, a third of its width.
-   The photo is square, so a margin in % of the tile's width reaches its bottom edge. After the photo in the markup, so
-   it's drawn over it. No drop shadow: a filter on every tile is a drawing layer each */
-.ck-kiss { display: block; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.ck-kiss.ck-card-kiss { position: absolute; top: 0; right: -4px; width: 33%; aspect-ratio: 1; margin-top: calc(67% + 2px); }
-.ck-kiss.ck-recipe-kiss { position: absolute; top: -78px; right: 20px; width: 92px; height: 92px; }
-.ck-kiss-rim { stroke: var(--ck-strong); stroke-width: 13; }
-.ck-kiss-edge { stroke: var(--ck-surface); stroke-width: 11; }
-.ck-kiss-hat { fill: var(--ck-surface); stroke: var(--ck-fg); stroke-width: 2.8; }
-.ck-kiss-fold { stroke: var(--ck-strong); stroke-width: 2.4; }
-.ck-kiss-band { stroke: var(--ck-accent); stroke-width: 5; }
-.ck-kiss-cheek { fill: var(--ck-kiss-cheek); }
-.ck-kiss-line { stroke: var(--ck-fg); stroke-width: 2.8; }
-.ck-kiss-eye { fill: var(--ck-fg); }
-.ck-kiss-glint { fill: var(--ck-surface); }
-.ck-kiss-heart { fill: var(--ck-accent); stroke: var(--ck-fg); stroke-width: 1.3; }
+/* The ratings' chef (issue #38, Chef.tsx). The kiss is the sticker five stars earn, on the photo's bottom right corner,
+   a third of its width. The photo is square, so a margin in % of the tile's width reaches its bottom edge. After the
+   photo in the markup, so it's drawn over it. Its shadow there is drawn (three see-through edges), not a
+   filter: a filter on every tile is a drawing layer each */
+.ck-chef { display: block; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ck-chef.ck-card-kiss { position: absolute; top: 0; right: -4px; width: 33%; aspect-ratio: 1; margin-top: calc(67% + 2px); }
+.ck-chef.ck-recipe-chef { position: absolute; top: -78px; right: 20px; width: 92px; height: 92px; }
+.ck-chef.ck-recipe-chef, .ck-chef.ck-star-chef { filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--ck-photo-dark) 38%, transparent)); }
+.ck-chef-shade1, .ck-chef-shade2, .ck-chef-shade3 { stroke: var(--ck-photo-dark); opacity: 0.13; }
+.ck-chef-shade1 { stroke-width: 17; }
+.ck-chef-shade2 { stroke-width: 20; }
+.ck-chef-shade3 { stroke-width: 23; opacity: 0.08; }
+.ck-chef-rim { stroke: var(--ck-line); stroke-width: 17; }
+.ck-chef-edge { stroke: var(--ck-surface); stroke-width: 16; }
+.ck-chef-hat { fill: var(--ck-surface); stroke: var(--ck-fg); stroke-width: 2.8; }
+.ck-chef-fold { stroke: var(--ck-strong); stroke-width: 2.4; }
+.ck-chef-band { stroke: var(--ck-strong); stroke-width: 5; }
+.ck-chef-kiss .ck-chef-band { stroke: var(--ck-accent); }
+.ck-chef-cheek { fill: var(--ck-kiss-cheek); }
+.ck-chef-line { stroke: var(--ck-fg); stroke-width: 2.8; }
+.ck-chef-laugh { fill: var(--ck-fg); }
+.ck-chef-eye { fill: var(--ck-fg); }
+.ck-chef-glint { fill: var(--ck-surface); }
+.ck-chef-heart { fill: var(--ck-accent); stroke: var(--ck-fg); stroke-width: 1.3; }
+/* the small chef: fewer, thicker lines in soft grey, no folds, cheeks or edge */
+.ck-chef-small { flex: none; width: 26px; height: 26px; }
+.ck-chef-small .ck-chef-hat { stroke: var(--ck-chef-line); stroke-width: 4.6; }
+.ck-chef-small .ck-chef-line { stroke: var(--ck-fg2); stroke-width: 4.3; }
+.ck-chef-small :is(.ck-chef-eye, .ck-chef-laugh) { fill: var(--ck-fg2); }
+.ck-chef-small .ck-chef-laugh { stroke-width: 2.6; }
+.ck-chef-small .ck-chef-heart { stroke: none; }
+/* beside a tile's stars; taller than them, but the row stays the stars' height */
+.ck-card-rating { display: flex; align-items: center; gap: 8px; height: 10px; }
 .ck-card-body { display: grid; gap: 2px; align-content: start; padding: 8px 2px 0; }
 .ck-card-title {
   font-size: 14px; font-weight: 600; line-height: 1.3;
@@ -865,9 +895,20 @@ swiper-container.ck-hero-swiper {
 .ck-stats > div:first-child { border-left: 0; }
 .ck-stats b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ck-stats span { font-size: 12px; color: var(--ck-muted); }
-/* issue #38: the rating is a button over its whole third of the row; until it's rated it says Rate, in the ink of links */
+/* issue #38: the rating is a button over its whole third of the row: its stars, then what it means: an answer, not a
+   label, so in the text colour, bolder and a size up from the row's labels, on their line (the user's pick); until it's rated the stars are empty and it asks How was it?, in the ink of links */
 .ck-rate-button { display: grid; gap: 2px; justify-items: center; align-content: start; width: 100%; min-height: 44px; color: var(--ck-fg); }
-.ck-rate-button:not(:has(.on)) b { color: var(--ck-accent-ink); }
+.ck-rate-button > .ck-stars { height: 28px; align-items: center; }
+.ck-rate-button > span:last-child { margin-top: -1.5px; font-size: 14px; font-weight: 600; line-height: 18px; color: var(--ck-fg); white-space: nowrap; }
+.ck-rate-button:not(:has(.on)) > span:last-child { color: var(--ck-accent-ink); }
+/* a rating just given lands (the user asked to see it): the stars pop in one by one, then the chef on the photo */
+.ck-stars-landing svg.on { animation: ck-star-land 340ms cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+.ck-chef.ck-chef-landing { animation: ck-chef-land 460ms cubic-bezier(0.3, 1.6, 0.5, 1) 560ms both; }
+@keyframes ck-star-land { from { transform: scale(0); } }
+@keyframes ck-chef-land { from { transform: translateY(-20px) scale(0.4) rotate(-20deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ck-stars-landing svg.on, .ck-chef.ck-chef-landing { animation: none; }
+}
 .ck-stars { display: inline-flex; gap: 2px; }
 .ck-stars svg { fill: var(--ck-strong); }
 .ck-stars svg.on { fill: var(--ck-fg); }
@@ -978,6 +1019,7 @@ html.ios .segmented.ck-underline-tabs .button.button-active.active-state {
 .list.ck-choices li.ck-choice-any { border-bottom: 8px solid var(--ck-soft); }
 .list.ck-choices li.ck-choice-any .item-inner::after { display: none; }
 .list.ck-choices .ck-choice-media { display: inline-flex; align-items: center; gap: 10px; }
+.ck-choice-rating { display: flex; align-items: center; gap: 8px; height: 22px; }
 .list.ck-choices .ck-choice-check { color: var(--ck-accent-ink); }
 .list.ck-choices .ck-choice-space { display: inline-block; width: 18px; }
 .list.ck-choices .ck-choice-media .ck-icon { color: var(--ck-fg2); }
@@ -1792,7 +1834,9 @@ html.ios .toolbar.ck-cook-recipes .toolbar-inner::-webkit-scrollbar { display: n
 .link.ck-shelf-all { font-family: var(--ck-font-display); font-size: 15px; font-weight: 500; color: var(--ck-accent-ink); flex: none; padding: 10px 0; margin: -10px 0; }
 .ck-shelf-row {
   display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  margin: 0 -16px; padding: 0 16px;
+  /* room under the tiles for the small chef (#38), taken back by the margin: hanging out of the row, he made it scroll
+     up and down as well, and it swallowed the start of a page scroll */
+  margin: 0 -16px -12px; padding: 0 16px 12px;
 }
 .ck-shelf-row::-webkit-scrollbar { display: none; }
 .ck-shelf-row > .ck-card { flex: none; width: 132px; }

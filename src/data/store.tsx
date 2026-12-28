@@ -60,10 +60,10 @@ const recipesUnderWay = pendingChanges<Recipe>();
 const cookbooksUnderWay = pendingChanges<Cookbook>();
 const plannedUnderWay = pendingChanges<Planned>();
 const groceriesUnderWay = pendingChanges<GroceryItem>();
-const fetchRecipes = async () => recipesUnderWay.overlay(await backend.listRecipes());
-const fetchCookbooks = async () => cookbooksUnderWay.overlay(await backend.listCookbooks());
-const fetchPlanned = async () => plannedUnderWay.overlay(await backend.listPlanned());
-const fetchGroceries = async () => groceriesUnderWay.overlay(await backend.listGroceries());
+const fetchRecipes = () => recipesUnderWay.read(backend.listRecipes);
+const fetchCookbooks = () => cookbooksUnderWay.read(backend.listCookbooks);
+const fetchPlanned = () => plannedUnderWay.read(backend.listPlanned);
+const fetchGroceries = () => groceriesUnderWay.read(backend.listGroceries);
 
 /** Upload the photos picked on the phone (data URLs) and swap in their stored addresses. */
 async function withUploadedPhotos(r: Recipe): Promise<Recipe> {
@@ -190,8 +190,8 @@ export function useStore() {
     },
     onError: (e) => toast(`Couldn’t save the recipe. ${e instanceof Error ? e.message : ''}`.trim()),
     // a refused save: the server's list is the truth again (with the other changes still under way laid over it)
-    onSettled: (_saved, e, r) => {
-      recipesUnderWay.end(r.id);
+    onSettled: (saved, e, r) => {
+      recipesUnderWay.end(r.id, saved);
       if (e) qc.invalidateQueries({ queryKey: RECIPES });
     },
   });
@@ -206,7 +206,7 @@ export function useStore() {
     },
     onError: (e) => toast(`Couldn’t delete the recipe. ${e instanceof Error ? e.message : ''}`.trim()),
     onSettled: (_r, e, id) => {
-      recipesUnderWay.end(id);
+      recipesUnderWay.end(id, e ? undefined : null);
       if (e) qc.invalidateQueries({ queryKey: RECIPES });
       // the recipe also left every cookbook it was in, every day it was planned for and the grocery list (the database
       // does that)
@@ -295,8 +295,8 @@ export function useCookbooks() {
       if (cookbooksUnderWay.count(saved.id) === 1) qc.setQueryData<Cookbook[]>(COOKBOOKS, (list = []) => upsert(list, saved));
     },
     onError: (e) => toast(`Couldn’t save the cookbook. ${e instanceof Error ? e.message : ''}`.trim()),
-    onSettled: (_saved, e, c) => {
-      cookbooksUnderWay.end(c.id);
+    onSettled: (saved, e, c) => {
+      cookbooksUnderWay.end(c.id, saved);
       if (e) qc.invalidateQueries({ queryKey: COOKBOOKS });
     },
   });
@@ -311,7 +311,7 @@ export function useCookbooks() {
     },
     onError: (e) => toast(`Couldn’t delete the cookbook. ${e instanceof Error ? e.message : ''}`.trim()),
     onSettled: (_r, e, id) => {
-      cookbooksUnderWay.end(id);
+      cookbooksUnderWay.end(id, e ? undefined : null);
       if (e) qc.invalidateQueries({ queryKey: COOKBOOKS });
     },
   });
@@ -389,7 +389,7 @@ export function usePlanner() {
     },
     onError: (e) => toast(`Couldn’t save that to the Planner. ${e instanceof Error ? e.message : ''}`.trim()),
     onSettled: (_saved, e, p) => {
-      plannedUnderWay.end(p.id);
+      plannedUnderWay.end(p.id, e ? undefined : p);
       if (e) qc.invalidateQueries({ queryKey: PLANNER });
     },
   });
@@ -404,7 +404,7 @@ export function usePlanner() {
     },
     onError: (e) => toast(`Couldn’t take that off the Planner. ${e instanceof Error ? e.message : ''}`.trim()),
     onSettled: (_r, e, id) => {
-      plannedUnderWay.end(id);
+      plannedUnderWay.end(id, e ? undefined : null);
       if (e) qc.invalidateQueries({ queryKey: PLANNER });
     },
   });
@@ -441,7 +441,8 @@ export function useGroceries() {
     },
     onError: (e) => toast(`Couldn’t change the grocery list. ${e instanceof Error ? e.message : ''}`.trim()),
     onSettled: (_r, e, { save, remove }) => {
-      [...save.map((g) => g.id), ...remove].forEach((id) => groceriesUnderWay.end(id));
+      save.forEach((g) => groceriesUnderWay.end(g.id, e ? undefined : g));
+      remove.forEach((id) => groceriesUnderWay.end(id, e ? undefined : null));
       if (e) qc.invalidateQueries({ queryKey: GROCERIES });
     },
   });

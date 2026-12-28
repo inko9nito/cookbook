@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Page, Navbar, NavRight, Link, Block, List, ListItem, Button, Toolbar,
   f7,
@@ -9,8 +9,9 @@ import {
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import Stars from '../components/ui/Stars';
-import ChefsKiss from '../components/ui/ChefsKiss';
+import { ChefSticker } from '../components/ui/Chef';
 import RateSheet from '../components/RateSheet';
+import { ratingName } from '../lib/ratings';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
 import AddToCookbookPopup from '../components/AddToCookbookPopup';
@@ -120,6 +121,23 @@ export default function RecipePage({ f7route, f7router }: Props) {
   const [scaleOpen, setScaleOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [rateOpen, setRateOpen] = useState(false);
+  // issue #38: while the rating sheet is open the page keeps the rating it had; once it closes, a new one lands: its
+  // stars pop in one by one, then the chef on the photo
+  const [ratedBefore, setRatedBefore] = useState<number | null>(null);
+  const given = useRef<number | null>(null);
+  const [landing, setLanding] = useState(false);
+  useEffect(() => {
+    if (!landing) return;
+    const done = setTimeout(() => setLanding(false), 1500); // so it never plays again when the page is shown again
+    return () => clearTimeout(done);
+  }, [landing]);
+  // called as the sheet starts to close, and again once it has
+  const closeRate = () => {
+    setRateOpen(false);
+    setRatedBefore(null);
+    if (given.current) setLanding(true);
+    given.current = null;
+  };
   const [mealFor, setMealFor] = useState<Day | null>(null);
   const [addingToCookbook, setAddingToCookbook] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
@@ -211,6 +229,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
   // for now" with Fill it in, and the footer opens the page (cook mode for a bookmark is a later step of #153)
   const bookmark = isBookmark(recipe);
   const video = isVideoLink(recipe.sourceUrl);
+  const rating = ratedBefore ?? recipe.rating;
 
   return (
     <Page name="recipe" className="ck-recipe-page" hideNavbarOnScroll onPageBeforeIn={hideTabbar}>
@@ -253,33 +272,37 @@ export default function RecipePage({ f7route, f7router }: Props) {
       <RecipePhotos photos={recipe.photos} title={recipe.title} />
 
       <div className="ck-panel">
-        {/* issue #38: five stars earn the chef's kiss, stuck over the photo's bottom edge */}
-        {recipe.rating === 5 && <ChefsKiss className="ck-recipe-kiss" />}
+        {/* issue #38: the rating's chef, a sticker over the photo's bottom edge */}
+        {rating > 0 && <ChefSticker rating={rating} className={`ck-recipe-chef${landing ? ' ck-chef-landing' : ''}`} />}
         <div className="ck-panel-head">
           <h1 className="ck-recipe-title">{recipe.title}</h1>
         </div>
 
         <div className="ck-stats">
           <div>
-            {/* issue #38: tap to rate; it says Rate until then */}
-            <Link
-              noLinkClass
-              className="ck-rate-button"
-              onClick={() => setRateOpen(true)}
-              aria-label={recipe.rating ? `Rated ${recipe.rating} of 5 stars, change the rating` : 'Rate this recipe'}
-            >
-              <b>{recipe.rating ? recipe.rating.toFixed(1) : 'Rate'}</b>
-              <Stars rating={recipe.rating} size={11} />
-            </Link>
+            {/* no time set: a dash (#14 feedback: "0m" read as instant) */}
+            <b>{recipe.minutes > 0 ? formatMinutes(recipe.minutes).replace(' hr ', 'h ').replace(' min', 'm').replace(' hr', 'h') : '–'}</b>
+            <span>Total time</span>
           </div>
           <div>
             <b>{recipe.timesMade}×</b>
-            <span>made it</span>
+            <span>Made it</span>
           </div>
           <div>
-            {/* no time set: a dash (#14 feedback: "0m" read as instant) */}
-            <b>{recipe.minutes > 0 ? formatMinutes(recipe.minutes).replace(' hr ', 'h ').replace(' min', 'm').replace(' hr', 'h') : '–'}</b>
-            <span>total time</span>
+            {/* issue #38: tap to rate; empty stars and How was it? until then. No chef here: he's on the photo,
+                just above, which is why the rating is on the right */}
+            <Link
+              noLinkClass
+              className="ck-rate-button"
+              onClick={() => {
+                setRatedBefore(recipe.rating);
+                setRateOpen(true);
+              }}
+              aria-label={rating ? `Rated ${rating} of 5 stars, ${ratingName(rating)}. Change the rating` : 'Not rated. How was it?'}
+            >
+              <Stars rating={rating} size={15} landing={landing} />
+              <span>{rating ? ratingName(rating) : 'How was it?'}</span>
+            </Link>
           </div>
         </div>
 
@@ -502,7 +525,10 @@ export default function RecipePage({ f7route, f7router }: Props) {
       <AddRecipePopup recipe={addingToList ? recipe : null} servings={Math.round(recipe.servings * factor * 100) / 100} onClosed={() => setAddingToList(false)} />
 
       {/* issue #38: the rating, from its stars at the top of the page */}
-      <RateSheet key="rate" opened={rateOpen} rating={recipe.rating} onRate={(rating) => saveRecipe({ ...recipe, rating })} onClosed={() => setRateOpen(false)} />
+      <RateSheet key="rate" opened={rateOpen} rating={recipe.rating} onRate={(stars) => {
+          given.current = stars;
+          saveRecipe({ ...recipe, rating: stars });
+        }} onClosed={closeRate} />
 
       {/* issue #153: Fill it in, on a bookmark: read the page again (reading links is the admin's, #146), or type it in */}
       <Menu

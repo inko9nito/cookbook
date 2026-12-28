@@ -2,7 +2,7 @@
 // in groups; the user picks the one to keep, and Merge moves everything that pointed at the others onto it.
 
 import { formatIngredient } from './ingredients';
-import { sameLink } from './read-recipe';
+import { linkKey } from './read-recipe';
 import { uncategorizedIds, coversOf, type Cookbook } from './cookbook';
 import type { GroceryItem } from './groceries';
 import type { Planned } from './planner';
@@ -20,12 +20,12 @@ export const nameKey = (title: string) =>
 
 /** An ingredient line as compared (its words as written, without case, accents or punctuation). */
 const lineKey = (i: Ingredient) => fold(i.raw ?? formatIngredient(i)).replace(/[^\p{L}\p{N}/.]+/gu, ' ').trim();
-// each recipe's name and lines worked out once (comparing every pair of a few hundred recipes)
-const known = new WeakMap<Recipe, { name: string; lines: Set<string> }>();
+// each recipe's link, name and lines worked out once: taking links apart for every pair held up every save (comparing every pair of a few hundred recipes)
+const known = new WeakMap<Recipe, { link: string; name: string; lines: Set<string> }>();
 const factsOf = (r: Recipe) => {
   let f = known.get(r);
   if (!f) {
-    f = { name: nameKey(r.title), lines: new Set(r.ingredients.filter((i) => i.kind !== 'header').map(lineKey).filter(Boolean)) };
+    f = { link: r.sourceUrl?.trim() ? linkKey(r.sourceUrl) : '', name: nameKey(r.title), lines: new Set(r.ingredients.filter((i) => i.kind !== 'header').map(lineKey).filter(Boolean)) };
     known.set(r, f);
   }
   return f;
@@ -37,15 +37,17 @@ const nameOf = (i: Ingredient) => fold(i.name || '').replace(/[^\p{L}]+/gu, ' ')
 /** Why two recipes look like the same one, or nothing. */
 export type Why = 'name' | 'link' | 'ingredients';
 export function sameRecipe(a: Recipe, b: Recipe): Why | null {
-  if (a.sourceUrl?.trim() && b.sourceUrl?.trim() && sameLink(a.sourceUrl, b.sourceUrl)) return 'link';
-  if (a.prepearIds?.some((p) => b.prepearIds?.includes(p))) return 'link';
   const [fa, fb] = [factsOf(a), factsOf(b)];
+  if (fa.link && fa.link === fb.link) return 'link';
+  if (a.prepearIds?.some((p) => b.prepearIds?.includes(p))) return 'link';
   if (fa.name && fa.name === fb.name) return 'name';
   // most of the lines of the shorter list in the longer one, with at least four lines
   const [la, lb] = [fa.lines, fb.lines];
   const [few, many] = la.size <= lb.size ? [la, lb] : [lb, la];
-  if (few.size >= 4 && [...few].filter((l) => many.has(l)).length >= Math.ceil(few.size * 0.8)) return 'ingredients';
-  return null;
+  if (few.size < 4) return null;
+  let missing = few.size - Math.ceil(few.size * 0.8); // how many it can lack; most pairs run out at once
+  for (const l of few) if (!many.has(l) && --missing < 0) return null;
+  return 'ingredients';
 }
 
 /** A pair as kept in settings `notDuplicates`. */
@@ -66,9 +68,8 @@ export function duplicateGroups(recipes: Recipe[], notDuplicates: string[] = [])
   for (let i = 0; i < recipes.length; i++) {
     for (let j = i + 1; j < recipes.length; j++) {
       const [a, b] = [recipes[i], recipes[j]];
-      if (not.has(pairKey(a.id, b.id))) continue;
       const w = sameRecipe(a, b);
-      if (!w) continue;
+      if (!w || not.has(pairKey(a.id, b.id))) continue;
       const [ra, rb] = [root(a.id), root(b.id)];
       if (ra !== rb) parent.set(rb, ra);
       const r = root(a.id);

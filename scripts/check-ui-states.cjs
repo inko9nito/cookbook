@@ -4733,11 +4733,10 @@ async function swipeLeft(ctx, page, locator) {
       await kctx.setOffline(true);
       await newRecipe('Saved offline');
       await p.waitForTimeout(2000); // the cache is written a moment after a change
-      await p.close();
-      await kctx.setOffline(false);
-      p = await kctx.newPage();
-      p.on('pageerror', (e) => errors.push(e.message));
+      // leave the app before the connection is back: closing the page tells it it's online, and now and then it sent the
+      // save in its last moment
       await p.goto(new URL('ck-blank.html', BASE).href);
+      await kctx.setOffline(false);
       if ((await kept()) !== 1) throw new Error('the save made offline wasn’t kept with the cache');
       await p.goto(`${BASE}?keep`); await p.waitForTimeout(3000);
       if (!(await listed('Saved offline'))) throw new Error('the kept save wasn’t sent when the app opened again');

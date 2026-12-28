@@ -430,7 +430,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
               {inShelf.length ? (
                 <div className="ck-shelf-row">
                   {inShelf.slice(0, SHELF).map((r) => (
-                    <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={() => setHeld(r)} />
+                    <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={setHeld} />
                   ))}
                 </div>
               ) : (
@@ -444,7 +444,7 @@ export default function CookbookPage({ f7route, f7router }: Props) {
         <Block key="grid" className="ck-card-grid">
           <div className="grid grid-cols-2 grid-gap">
             {(searching ? found : here).map((r) => (
-              <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={() => setHeld(r)} />
+              <RecipeCard key={r.id} recipe={r} cookbookId={smart ? undefined : book.id} onHold={setHeld} />
             ))}
           </div>
         </Block>

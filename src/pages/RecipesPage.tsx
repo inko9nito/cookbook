@@ -197,7 +197,7 @@ export default function RecipesPage({ f7router }: Props) {
       <Block key="grid" className="ck-card-grid">
         <div className="grid grid-cols-2 grid-gap">
           {found.map((r) => (
-            <RecipeCard key={r.id} recipe={r} onHold={() => setHeld(r)} />
+            <RecipeCard key={r.id} recipe={r} onHold={setHeld} />
           ))}
         </div>
       </Block>

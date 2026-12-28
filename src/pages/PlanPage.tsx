@@ -70,6 +70,8 @@ export default function PlanPage() {
   // a planned recipe whose recipe is gone (deleted on another device) doesn't show
   const shown = planned.filter((p) => !p.recipeId || byId.has(p.recipeId));
   const busy = busyDays(shown);
+  const counts = new Map<Day, number>(); // for the strip
+  if (!loading) for (const p of shown) counts.set(p.day, (counts.get(p.day) ?? 0) + 1);
   const start = weekStart(selected);
   const label = [weekName(start, now), weekRange(start, now)].filter(Boolean).join(' · ');
 
@@ -250,7 +252,7 @@ export default function PlanPage() {
         </NavRight>
         <Subnavbar className="ck-docked-bar ck-week-bar">
           <div className="ck-week-label">{label}</div>
-          <WeekStrip now={now} selected={selected} busy={loading ? new Set() : busy} countOf={(d) => plannedOn(shown, d).length} onSelect={(d) => select(d)} />
+          <WeekStrip now={now} selected={selected} counts={counts} onSelect={(d) => select(d)} />
         </Subnavbar>
       </Navbar>
 

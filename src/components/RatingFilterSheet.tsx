@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Sheet, Toolbar, Link, List, ListItem } from 'framework7-react';
 import { Check } from 'lucide-react';
 import { NOT_RATED, RATINGS } from '../lib/ratings';
 import Stars from './ui/Stars';
 import { inlineIcon } from './ui/icons';
+import { afterPaint } from './ui/afterPaint';
 
 const ROWS = [...RATINGS, { stars: 0, name: NOT_RATED }];
 
@@ -23,8 +25,19 @@ type Props = {
  * Done is in the bar (as a smart cookbook's filters: Clear beside it was one button too many); it,
  * swiping down or a tap outside closes it.
  */
-export default function RatingFilterSheet({ opened, picked, counts, onPick, onClosed }: Props) {
-  const toggle = (n: number) => onPick(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]);
+export default function RatingFilterSheet({ opened, picked: filter, counts, onPick, onClosed }: Props) {
+  // the ticks change in the tap itself, the recipes behind right after
+  const [picked, setPicked] = useState(filter);
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (wasOpened !== opened) {
+    setWasOpened(opened);
+    if (opened) setPicked(filter);
+  }
+  const choose = (next: number[]) => {
+    setPicked(next);
+    afterPaint(() => onPick(next));
+  };
+  const toggle = (n: number) => choose(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]);
   const after = (count: number, on: boolean) => (
     <span slot="after">
       <span className="ck-rate-count">{count}</span>
@@ -44,7 +57,7 @@ export default function RatingFilterSheet({ opened, picked, counts, onPick, onCl
       </Toolbar>
       <div className="ck-rate-sheet-body">
         <List dividers className="ck-rate-list">
-          <ListItem link noChevron title="Any" onClick={() => onPick([])}>
+          <ListItem link noChevron title="Any" onClick={() => choose([])}>
             {after([...counts.values()].reduce((sum, n) => sum + n, 0), !picked.length)}
           </ListItem>
           {ROWS.map((r) => (

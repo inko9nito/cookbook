@@ -280,7 +280,24 @@ const withDupes = (list: Recipe[]): Recipe[] => {
     },
   ];
 };
-let demoRecipes: Recipe[] = demoEmpty ? [] : demoDupes ? withDupes(demoRecipesSeed()) : demoRecipesSeed();
+// `?many` (the demo only, for the UI check): 300 recipes, each with a link and its own words, as in a real library, so
+// what slows down as recipes add up shows here too
+const demoMany = typeof location !== 'undefined' && new URLSearchParams(location.search).has('many');
+const withMany = (list: Recipe[]): Recipe[] => [
+  ...list,
+  ...Array.from({ length: 300 - list.length }, (_, n): Recipe => {
+    const like = list[n % list.length];
+    return {
+      ...like,
+      id: `many-${n}`,
+      title: `${like.title} no. ${n} b`,
+      sourceUrl: `https://www.example.com/recipes/${n}/`,
+      ingredients: like.ingredients.map((i) => ({ ...i, id: `many-${n}-${i.id}`, name: `${i.name} ${n}`, raw: undefined })),
+      createdAt: '2025-06-01T10:00:00.000Z',
+    };
+  }),
+];
+let demoRecipes: Recipe[] = demoEmpty ? [] : demoDupes ? withDupes(demoRecipesSeed()) : demoMany ? withMany(demoRecipesSeed()) : demoRecipesSeed();
 let demoCookbooks: Cookbook[] = demoEmpty ? [] : demoCookbooksSeed();
 let demoPlanned: Planned[] = demoEmpty ? [] : demoPlannedSeed(today());
 let demoGroceries: GroceryItem[] = demoEmpty ? [] : demoGroceriesSeed(demoRecipes);

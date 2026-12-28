@@ -3013,6 +3013,21 @@ async function swipeLeft(ctx, page, locator) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await cdp.detach(); await page.waitForTimeout(300);
     if (!look[0] || look[1] < 10 || stars.x - box.x < 10) throw new Error(`a pressed row: ${look}, its stars ${stars.x - box.x}px in`);
   });
+  // a new pick is highlighted before anything else happens (it waited for the recipe to be saved and everything showing
+  // it to be drawn again: 0.6s on the user's phone), with a gap between its row and the last one
+  await step('38d3-rate-pick-shows-at-once', async () => {
+    const [a, b] = [await page.locator(`${RATE} li a`).nth(1).boundingBox(), await page.locator(`${RATE} li a`).nth(2).boundingBox()];
+    if (b.y - (a.y + a.height) < 6) throw new Error(`the rows are ${b.y - (a.y + a.height)}px apart`);
+    const now = await page.locator(`${RATE} li a`).nth(2).evaluate((el) => {
+      el.click();
+      return new Promise((done) => queueMicrotask(() => done([el.closest('li').classList.contains('ck-rate-on'), !!el.querySelector('.ck-rate-check svg'), document.querySelectorAll('.ck-rate-sheet.modal-in li.ck-rate-on').length, document.querySelector('.view.tab-active .page-current .ck-rate-button b').textContent].join())));
+    });
+    if (now !== 'true,true,1,4.0') throw new Error(`right after the tap: ${now}`);
+    await page.waitForTimeout(900);
+    if (await page.locator(RATE).count()) throw new Error('the sheet stays open');
+    if ((await page.locator(`${CUR} .ck-rate-button b`).textContent()) !== '3.0') throw new Error('the pick isn’t saved');
+    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
+  });
   await step('38e-rating-cleared', async () => {
     await page.locator(`${RATE} li`, { hasText: 'Clear rating' }).locator('a').tap(); await page.waitForTimeout(800);
     if (await page.locator(RATE).count()) throw new Error('Clear leaves the sheet open');

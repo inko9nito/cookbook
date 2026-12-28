@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'framework7-react';
 import { addDays, daysBetween, mediumDate, weekDays, weekStart, weekdayLetter, type Day } from '../lib/planner';
 
 type Props = {
   now: Day;
   selected: Day;
-  /** days with something planned: a dot under the date */
-  busy: Set<Day>;
-  /** counts for each day's spoken label ("2 recipes") */
-  countOf: (day: Day) => number;
+  /** how much is planned on each day that has something: a dot under the date, and its spoken label ("2 planned") */
+  counts: Map<Day, number>;
+  /** always does the same (a strip kept as it was still calls the first one it got) */
   onSelect: (day: Day) => void;
 };
 
@@ -24,9 +23,10 @@ type SwiperEl = HTMLElement & { swiper?: Swiper };
  * The Planner's calendar strip (issue #62): one week at a time, Monday to Sunday, each day its letter and date. Today's
  * date is Tomato; the picked day is filled (Tomato when it's today, dark otherwise), as in iOS's own Calendar; a dot
  * marks days with something planned. Swipe sideways for the week before or after (Framework7's Swiper): the same
- * weekday there is picked.
+ * weekday there is picked. Its 79 weeks are only drawn again when one of them changes, not on every change to a recipe
+ * (rating one waited for them, issue #38).
  */
-export default function WeekStrip({ now, selected, busy, countOf, onSelect }: Props) {
+function WeekStrip({ now, selected, counts, onSelect }: Props) {
   const ref = useRef<SwiperEl>(null);
   const shown = weekStart(selected);
   // the weeks in the strip, made around the week shown; remade only when a pick lands outside them
@@ -65,8 +65,8 @@ export default function WeekStrip({ now, selected, busy, countOf, onSelect }: Pr
         <swiper-slide key={start}>
           <div className="ck-week" role="group" aria-label={`Week of ${mediumDate(start)}`}>
             {weekDays(start).map((day) => {
-              const n = countOf(day);
-              const cls = ['ck-week-day', day === now && 'ck-week-today', day === selected && 'ck-week-selected', busy.has(day) && 'ck-week-busy'];
+              const n = counts.get(day) ?? 0;
+              const cls = ['ck-week-day', day === now && 'ck-week-today', day === selected && 'ck-week-selected', n > 0 && 'ck-week-busy'];
               return (
                 // a Framework7 Link, not a <button>: Swiper won't start a swipe on a focused form control, and every spot
                 // on the strip is a day
@@ -90,3 +90,6 @@ export default function WeekStrip({ now, selected, busy, countOf, onSelect }: Pr
     </swiper-container>
   );
 }
+
+const sameCounts = (a: Map<Day, number>, b: Map<Day, number>) => a.size === b.size && [...a].every(([day, n]) => b.get(day) === n);
+export default memo(WeekStrip, (a, b) => a.now === b.now && a.selected === b.selected && sameCounts(a.counts, b.counts));

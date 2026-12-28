@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Link } from 'framework7-react';
 import { ChefHat, Link2, Play } from 'lucide-react';
 import { coverPhoto, isBookmark, isVideoLink, type Recipe } from '../../lib/recipe';
@@ -16,19 +16,19 @@ type Props = {
   /** shown in this cookbook: its page can take it out (issue #184) */
   cookbookId?: string;
   /** a long press (Framework7's taphold; the tap that follows doesn't open the recipe): a menu for it, #184 */
-  onHold?: () => void;
+  onHold?: (recipe: Recipe) => void;
 };
 
-export default function RecipeCard({ recipe, cookbookId, onHold }: Props) {
+function RecipeCard({ recipe, cookbookId, onHold }: Props) {
   // Framework7's Link hands its ref { el }, not the element
   const el = useRef<{ el: HTMLElement | null } | null>(null);
-  const hold = useRef(onHold);
-  hold.current = onHold;
+  const hold = useRef(() => {});
+  hold.current = () => onHold?.(recipe);
   const holdable = !!onHold;
   useEffect(() => {
     const card = el.current?.el;
     if (!card || !holdable) return;
-    const held = () => hold.current?.();
+    const held = () => hold.current();
     card.addEventListener('taphold', held);
     return () => card.removeEventListener('taphold', held);
   }, [holdable]);
@@ -62,6 +62,9 @@ export default function RecipeCard({ recipe, cookbookId, onHold }: Props) {
     </Link>
   );
 }
+
+/** Drawn again only when its recipe changes: saving one recipe redrew every tile, a few hundred (issue #38). */
+export default memo(RecipeCard);
 
 export const formatMinutes = (m: number) =>
   m >= 60 ? `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;

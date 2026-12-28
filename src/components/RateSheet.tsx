@@ -94,9 +94,9 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
   };
 
   const under = (e: PointerEvent<HTMLDivElement>) => {
-    // no rating is narrower than a star, so by where each begins
-    const starts = [...e.currentTarget.children].map((c) => c.getBoundingClientRect().left);
-    return Math.max(0, starts.filter((x) => e.clientX >= x).length - 1);
+    // each one's side of the gap before it: no rating stands well apart from the stars
+    const boxes = [...e.currentTarget.children].map((c) => c.getBoundingClientRect());
+    return boxes.slice(1).filter((b, i) => e.clientX >= (boxes[i].right + b.left) / 2).length;
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (closing.current || finger.current !== null || e.button !== 0) return;

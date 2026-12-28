@@ -584,7 +584,7 @@ async function swipeLeft(ctx, page, locator) {
     // the line stays, so the list doesn't move as tags are selected or cleared
     if ((await listTop()) !== before) throw new Error('clearing moved the list');
     await tagsDone();
-    if ((await filterButtons()).join('|') !== 'Type|Tags' || (await shownCards()) !== 6) throw new Error(`cleared, the buttons read ${(await filterButtons()).join(', ')} with ${await shownCards()} recipes`);
+    if ((await filterButtons()).join('|') !== 'Type|Tags|Rating' || (await shownCards()) !== 6) throw new Error(`cleared, the buttons read ${(await filterButtons()).join(', ')} with ${await shownCards()} recipes`);
   });
   // a recipe's type: the editor's Type row (a choice menu), and a Type chip on its page that opens Recipes on that type
   await step('02f-editor-type', async () => {

@@ -2990,8 +2990,14 @@ async function swipeLeft(ctx, page, locator) {
   await step('38b-rate-sheet', async () => {
     await openRate();
     if ((await scale()) !== '0 How was it?') throw new Error(`unrated, the sheet reads ${await scale()}`);
-    const { height } = await page.locator(RATE).boundingBox();
+    const { height } = await page.locator(`${RATE} .sheet-modal-inner`).boundingBox();
     if (height > 150) throw new Error(`the rating sheet is ${height}px tall`);
+    // the see-through part he sits in leaves the page behind as it is
+    if ((await page.locator(RATE).evaluate((s) => getComputedStyle(s).backdropFilter)) !== 'none') throw new Error('the page is blurred above the rating sheet');
+    // no rating, no chef (the user: confusing); no rating and the stars go from edge to edge, 24px from each
+    if (await page.locator(`${RATE} .ck-chef`).count()) throw new Error('unrated, the sheet shows a chef');
+    const ends = await page.locator(`${RATE} .ck-star-scale svg`).evaluateAll((s) => [s[0].getBoundingClientRect().left, innerWidth - s[5].querySelector('path').getBoundingClientRect().right]);
+    if (Math.abs(ends[0] - 24) > 1 || Math.abs(ends[1] - 24) > 2) throw new Error(`the stars' row ends ${ends.join('px and ')}px from the edges, not 24px`);
     if (await page.locator(`${RATE} :is(.toolbar, .link, .button)`).count()) throw new Error('the rating sheet has more than its stars');
     const names = await page.locator(`${RATE} .ck-star-scale button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).join('; '));
     if (names !== 'No rating; 1 star, Not for me; 2 stars, Just OK; 3 stars, Good; 4 stars, Really good; 5 stars, Favorite') throw new Error(`VoiceOver reads ${names}`);
@@ -3005,13 +3011,15 @@ async function swipeLeft(ctx, page, locator) {
     await touch('touchStart', await starAt(1)); await page.waitForTimeout(100);
     const seen = [await scale()];
     const faces = new Set([await face(`${RATE} .ck-star-chef`)]);
-    const [stars, chef] = await Promise.all(['.ck-star-scale', '.ck-star-chef'].map((s) => page.locator(`${RATE} ${s}`).boundingBox()));
-    if (chef.x < stars.x + stars.width) throw new Error('the chef isn’t on the right of the stars');
+    // the chef is a sticker over the sheet's top edge, on the right, clear of the words and the stars
+    const [sheet, words, chef] = await Promise.all(['.sheet-modal-inner', '.ck-star-words', '.ck-star-chef'].map((s) => page.locator(`${RATE} ${s}`).boundingBox()));
+    if (chef.y >= sheet.y || chef.y + chef.height <= sheet.y || chef.y + chef.height > words.y + 8 || chef.x < sheet.width / 2) throw new Error(`the chef isn’t on the sheet’s top right edge: ${JSON.stringify([chef, sheet, words])}`);
     for (const n of [2, 3, 4, 0, 5, 4]) {
       const at = await starAt(n);
       await touch('touchMove', { x: at.x, y: at.y + n * 4 }); await page.waitForTimeout(n === 5 ? 700 : 120);
       seen.push(await scale());
-      faces.add(await face(`${RATE} .ck-star-chef`));
+      if (n) faces.add(await face(`${RATE} .ck-star-chef`));
+      else if (await page.locator(`${RATE} .ck-chef`).count()) throw new Error('back at no rating, the chef stays');
       if (n === 5) {
         if (!(await page.locator(`${RATE} .ck-star-chef.ck-chef-kiss`).count())) throw new Error('five stars bring no chef’s kiss');
         await page.screenshot({ path: path.join(OUT, '38b2-five.png') });
@@ -3019,7 +3027,7 @@ async function swipeLeft(ctx, page, locator) {
     }
     const want = ['1 Not for me | I won’t make it again', '2 Just OK | I probably won’t make it again', '3 Good | Worth another try, with changes', '4 Really good | I’d gladly make it again', '0 Not rated', '5 Favorite | One of my very best', '4 Really good | I’d gladly make it again'];
     if (seen.join('; ') !== want.join('; ')) throw new Error(`sliding reads ${seen.join('; ')}`);
-    if (faces.size !== 6) throw new Error(`five ratings and none show ${faces.size} different faces`);
+    if (faces.size !== 5) throw new Error(`five ratings show ${faces.size} different faces`);
     if ((await pageRating()) !== '0 How was it?') throw new Error('sliding saves before the finger lifts');
     if (Math.abs((await page.locator(RATE).boundingBox()).y - top) > 1) throw new Error('sliding along the stars drags the sheet');
     await touch('touchEnd'); await cdp.detach(); await page.waitForTimeout(200);
@@ -3044,6 +3052,13 @@ async function swipeLeft(ctx, page, locator) {
   await step('38d-rate-sheet-rated', async () => {
     await openRate();
     if ((await scale()) !== '4 Really good | I’d gladly make it again') throw new Error(`rated 4, the sheet reads ${await scale()}`);
+    // the chef takes a tap and does nothing with it; a tap beside him, just over the sheet, closes it like any other
+    const hat = await page.locator(`${RATE} .ck-star-chef`).boundingBox();
+    await page.touchscreen.tap(hat.x + hat.width / 2, hat.y + hat.height * 0.4); await page.waitForTimeout(700);
+    if ((await scale()) !== '4 Really good | I’d gladly make it again') throw new Error('tapping the chef does something');
+    await page.touchscreen.tap(60, hat.y + hat.height * 0.4); await page.waitForTimeout(700);
+    if (await page.locator(RATE).count()) throw new Error('a tap beside the chef doesn’t close the sheet');
+    await openRate();
   });
   // a tap shows before anything else happens (it waited for the recipe to be saved and everything showing it to be
   // drawn again: 0.6s on the user's phone), then the sheet closes by itself
@@ -3091,6 +3106,7 @@ async function swipeLeft(ctx, page, locator) {
     if (n.width < 44 || n.height < 44 || n.x + n.width > first.x + 1) throw new Error(`no rating is ${n.width} × ${n.height}px, ${first.x - n.x - n.width}px before the stars`);
     await none.tap(); await page.waitForTimeout(150);
     await page.screenshot({ path: path.join(OUT, '38e-no-rating.png') });
+    if (await page.locator(`${RATE} .ck-chef`).count()) throw new Error('cleared, the sheet keeps its chef');
     if ((await scale()) !== '0 Not rated') throw new Error(`cleared, the sheet reads ${await scale()}`);
     await rateClosed();
     if ((await pageRating()) !== '0 How was it?') throw new Error('no rating leaves a rating');

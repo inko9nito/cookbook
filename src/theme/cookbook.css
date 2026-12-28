@@ -625,7 +625,18 @@ html.ios .searchbar {
 .ck-type-tile.ck-type-tile-on .ck-icon { color: var(--ck-accent-ink); }
 
 /* Rating a recipe (issue #38): one line saying what the rating means, over five big stars to slide along or tap (the
-   user's pick; the slide and the pops are approved exceptions). The chef after them changes his face as they light up. */
+   user's pick; the slide and the pops are approved exceptions). The chef, a sticker on the sheet's top right edge as on the
+   recipe's photo, comes with the first star and changes his face as they light up. Framework7's sheet is see-through
+   and as tall as the sticker above its inside, which is the sheet you see: so he slides in and out with it. */
+.sheet-modal.ck-star-sheet {
+  padding-top: 84px; overflow: visible; pointer-events: none; /* a tap beside him still closes the sheet */
+  background: none; box-shadow: none; border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.ck-star-sheet > .sheet-modal-inner {
+  display: flow-root; overflow: visible; pointer-events: auto;
+  background: var(--f7-sheet-bg-color); box-shadow: var(--f7-glass-shadow);
+  border-radius: var(--f7-sheet-border-radius) var(--f7-sheet-border-radius) 0 0;
+}
 .ck-star-top { padding: 0 var(--ck-sheet-inset); }
 .ck-star-words {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 8px;
@@ -633,19 +644,19 @@ html.ios .searchbar {
 }
 .ck-star-words b { font-size: 16px; font-weight: 600; color: var(--ck-fg); }
 .ck-star-row {
-  display: flex; align-items: center; gap: 6px;
   margin: 0 var(--ck-sheet-inset); padding-bottom: max(var(--ck-sheet-inset), var(--f7-safe-area-bottom));
 }
-.ck-star-scale { flex: 1; display: grid; grid-template-columns: 46px repeat(5, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ck-star-scale { display: grid; grid-template-columns: 50px repeat(5, 1fr); margin-right: -8px; /* the last star's edge on the sheet's 24px */ touch-action: none; user-select: none; -webkit-user-select: none; }
 .ck-star-scale button { display: grid; place-items: center; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; -webkit-touch-callout: none; }
-.ck-star-scale button > .lucide { width: min(40px, 100%); height: 40px; fill: var(--ck-strong); }
+.ck-star-scale button > .lucide { width: min(44px, 100%); height: 44px; fill: var(--ck-strong); }
 .ck-star-scale button.on > .lucide { fill: var(--ck-fg); }
 /* no rating, left of the stars: an outline, smaller and set apart, so it never reads as a sixth star; dark once picked */
 .ck-star-scale button.ck-star-none { justify-items: start; color: var(--ck-muted); }
 .ck-star-scale button.ck-star-none.ck-star-none-on { color: var(--ck-fg); }
 .ck-star-scale button.ck-star-none > .lucide { width: 32px; height: 32px; fill: none; }
 .ck-star-scale-five button.on > .lucide { fill: var(--ck-accent); }
-.ck-chef.ck-star-chef { flex: none; width: 62px; height: 62px; margin: -6px 0 -4px; }
+/* he takes his own taps, and does nothing with them: let through, they'd land on the backdrop and close the sheet */
+.ck-chef.ck-star-chef { pointer-events: auto; }
 .ck-star-pop > .lucide { animation: ck-star-pop 320ms cubic-bezier(0.3, 1.6, 0.6, 1) both; animation-delay: inherit; }
 .ck-star-chef-pop { animation: ck-star-kiss 400ms cubic-bezier(0.3, 1.7, 0.5, 1) both; }
 @keyframes ck-star-pop { from { transform: scale(0.6); } }
@@ -765,7 +776,7 @@ html.ios .subnavbar.ck-search-bar .searchbar { flex: none; width: auto; margin: 
    filter: a filter on every tile is a drawing layer each */
 .ck-chef { display: block; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .ck-chef.ck-card-kiss { position: absolute; top: 0; right: -4px; width: 33%; aspect-ratio: 1; margin-top: calc(67% + 2px); }
-.ck-chef.ck-recipe-chef { position: absolute; top: -78px; right: 20px; width: 92px; height: 92px; }
+.ck-chef.ck-recipe-chef, .ck-chef.ck-star-chef { position: absolute; top: -78px; right: 20px; width: 92px; height: 92px; }
 .ck-chef.ck-recipe-chef, .ck-chef.ck-star-chef { filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--ck-photo-dark) 38%, transparent)); }
 .ck-chef-shade1, .ck-chef-shade2, .ck-chef-shade3 { stroke: var(--ck-photo-dark); opacity: 0.13; }
 .ck-chef-shade1 { stroke-width: 17; }

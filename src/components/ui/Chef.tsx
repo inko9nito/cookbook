@@ -14,7 +14,7 @@ const HEART = 'M0 6C-10-1-6-9 0-4 6-9 10-1 0 6Z';
 const HEART_AT = 'translate(82 69) scale(1.35)';
 const TILT = 'rotate(9 50 50)';
 
-/** The expression, by rating (0 is unrated); the same face at both sizes, but for the eyes and the kiss's room. */
+/** The expression, by rating (unrated has no chef); the same face at both sizes, but for the eyes and the kiss's room. */
 function Face({ rating, small }: { rating: number; small?: boolean }) {
   const eye = (x: number) => (
     <>
@@ -24,14 +24,13 @@ function Face({ rating, small }: { rating: number; small?: boolean }) {
   );
   const line = (d: string) => <path className="ck-chef-line" d={d} />;
   const faces: ReactNode[] = [
-    <>{eye(39)}{eye(61)}{line('M45 67h10')}</>,
     line('M35 53l7 3.5-7 3.5M65 53l-7 3.5 7 3.5M43 70.5q7-7 14 0'),
     line('M34.5 57h8.5M57 57h8.5M44 67.5h12'),
     <>{eye(39)}{eye(61)}{line('M42 65q8 7.5 16 0')}</>,
     <>{line('M34 59q5-7 10 0M56 59q5-7 10 0')}<path className="ck-chef-line ck-chef-laugh" d="M41.5 64.5h17q-1 8.5-8.5 8.5t-8.5-8.5z" /></>,
     small ? <>{line('M34 59q5-7 10 0M46.5 64q6 0 3.5 4q5 3.2-3 5')}{eye(63)}</> : <>{line('M34 59q5-6 10 0M50 61q6 0 3.5 3.5q5 3-3 4.5')}{eye(61)}</>,
   ];
-  return faces[rating];
+  return faces[rating - 1];
 }
 
 /**

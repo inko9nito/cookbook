@@ -3030,9 +3030,16 @@ async function swipeLeft(ctx, page, locator) {
     // the chef is the sticker on the photo, never in the row too (the user: don't repeat the hat twice)
     if (await page.locator(`${CUR} .ck-stats .ck-chef`).count()) throw new Error('the row has a chef as well as the photo');
     if (!(await page.locator(`${CUR} .ck-recipe-chef:not(.ck-chef-kiss)`).count())) throw new Error('4 stars put no chef on the recipe page');
-    // what it means is a label like the row's others (the user: be consistent)
-    const looks = await page.locator(`${CUR} .ck-stats span:last-child`).evaluateAll((ls) => ls.map((l) => { const s = getComputedStyle(l); return [s.color, s.fontSize, s.fontWeight, Math.round(l.getBoundingClientRect().top)].join(' '); }));
-    if (looks.length !== 3 || new Set(looks).size !== 1) throw new Error(`the row's labels differ: ${looks.join('; ')}`);
+    // what it means is the answer, not a label: the text colour, bolder and bigger, on the same line as the labels
+    const [says, ...labels] = await page.locator(`${CUR} .ck-stats span:last-child`).evaluateAll((ls) => ls.map((l) => {
+      const s = getComputedStyle(l), end = l.appendChild(document.createElement('i'));
+      end.style.cssText = 'display: inline-block; width: 0; height: 0';
+      const line = end.getBoundingClientRect().bottom;
+      end.remove();
+      return { color: s.color, size: parseFloat(s.fontSize), weight: +s.fontWeight, line };
+    }));
+    const text = await page.locator(`${CUR} .ck-recipe-title`).evaluate((t) => getComputedStyle(t).color);
+    if (labels.length !== 2 || says.color !== text || labels.some((l) => l.color === text || l.size >= says.size || l.weight >= says.weight || Math.abs(l.line - says.line) > 1)) throw new Error(`what the rating means reads like a label: ${JSON.stringify([says, ...labels])}`);
   });
   await step('38d-rate-sheet-rated', async () => {
     await openRate();

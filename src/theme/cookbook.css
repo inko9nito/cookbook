@@ -895,11 +895,12 @@ swiper-container.ck-hero-swiper {
 .ck-stats > div:first-child { border-left: 0; }
 .ck-stats b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ck-stats span { font-size: 12px; color: var(--ck-muted); }
-/* issue #38: the rating is a button over its whole third of the row: its stars, then what it means, in the row's own
-   label; until it's rated the stars are empty and it asks How was it?, in the ink of links */
+/* issue #38: the rating is a button over its whole third of the row: its stars, then what it means: an answer, not a
+   label, so in the text colour, bolder and a size up from the row's labels, on their line (the user's pick); until it's rated the stars are empty and it asks How was it?, in the ink of links */
 .ck-rate-button { display: grid; gap: 2px; justify-items: center; align-content: start; width: 100%; min-height: 44px; color: var(--ck-fg); }
 .ck-rate-button > .ck-stars { height: 28px; align-items: center; }
-.ck-rate-button:not(:has(.on)) > span:last-child { color: var(--ck-accent-ink); font-weight: 600; }
+.ck-rate-button > span:last-child { margin-top: -1.5px; font-size: 14px; font-weight: 600; line-height: 18px; color: var(--ck-fg); white-space: nowrap; }
+.ck-rate-button:not(:has(.on)) > span:last-child { color: var(--ck-accent-ink); }
 /* a rating just given lands (the user asked to see it): the stars pop in one by one, then the chef on the photo */
 .ck-stars-landing svg.on { animation: ck-star-land 340ms cubic-bezier(0.3, 1.6, 0.6, 1) both; }
 .ck-chef.ck-chef-landing { animation: ck-chef-land 460ms cubic-bezier(0.3, 1.6, 0.5, 1) 560ms both; }

@@ -2985,7 +2985,7 @@ async function swipeLeft(ctx, page, locator) {
     const rows = await rateRows();
     if (rows.join('|') !== RATE_ROWS.join('|')) throw new Error(`the rating sheet reads ${rows.join(' | ')}`);
     if ((await page.locator(`${RATE} .item-footer`).allTextContents()).filter((t) => t.trim()).length !== 5) throw new Error('a rating doesn’t say what it means');
-    if (await page.locator(`${RATE} .toolbar .right a`).count()) throw new Error('an unrated recipe offers Clear');
+    if (await page.locator(`${RATE} .toolbar a`).count()) throw new Error('the rating sheet has a button in its bar');
     if ((await tinted()).length) throw new Error(`unrated, ${await tinted()} looks picked`);
   });
   await step('38c-rated', async () => {
@@ -2999,7 +2999,7 @@ async function swipeLeft(ctx, page, locator) {
   await step('38d-rate-sheet-rated', async () => {
     await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
     const rows = await rateRows();
-    if (rows.join('|') !== RATE_ROWS.map((r) => (r === '4 Really good' ? `${r}*` : r)).join('|')) throw new Error(`rated 4, the sheet reads ${rows.join(' | ')}`);
+    if (rows.join('|') !== [...RATE_ROWS.map((r) => (r === '4 Really good' ? `${r}*` : r)), '0 Clear rating'].join('|')) throw new Error(`rated 4, the sheet reads ${rows.join(' | ')}`);
     if ((await tinted()).join() !== 'Really good') throw new Error(`rated 4, the tinted rows are ${(await tinted()).join(', ') || 'none'}`);
   });
   // a pressed row is a whole rounded shape, reaching past the text (it was a grey band cut off at the text)
@@ -3014,7 +3014,7 @@ async function swipeLeft(ctx, page, locator) {
     if (!look[0] || look[1] < 10 || stars.x - box.x < 10) throw new Error(`a pressed row: ${look}, its stars ${stars.x - box.x}px in`);
   });
   await step('38e-rating-cleared', async () => {
-    await page.locator(`${RATE} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(800);
+    await page.locator(`${RATE} li`, { hasText: 'Clear rating' }).locator('a').tap(); await page.waitForTimeout(800);
     if (await page.locator(RATE).count()) throw new Error('Clear leaves the sheet open');
     if ((await page.locator(`${CUR} .ck-rate-button b`).textContent()) !== 'Rate') throw new Error('Clear leaves a rating');
   });

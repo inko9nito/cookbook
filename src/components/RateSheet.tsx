@@ -1,4 +1,5 @@
-import { Sheet, Toolbar, Link, List, ListItem } from 'framework7-react';
+import { useState } from 'react';
+import { Sheet, Toolbar, List, ListItem } from 'framework7-react';
 import { Check } from 'lucide-react';
 import { RATINGS } from '../lib/ratings';
 import Stars from './ui/Stars';
@@ -15,10 +16,14 @@ type Props = {
 
 /**
  * Issue #38: rating a recipe, in a bottom sheet (the user's direction, over a menu) with what each rating means. Like
- * the type sheet: a grabber, a title, Clear while it's rated; tapping a row rates it and closes the sheet. Only the rating
+ * the type sheet: a grabber and a title; tapping a row rates it and closes the sheet. Only the rating
  * given is tinted (with its ✓): Favorite always was, which read as picked.
+ * On a rated recipe the last row is Clear rating (the user's direction: alone in the corner, Clear read as Done).
  */
 export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
+  // settled as the sheet opens, so the row doesn't come or go (and the sheet jump) while it closes on a new rating
+  const [was, setWas] = useState({ opened, rated: rating > 0 });
+  if (was.opened !== opened) setWas({ opened, rated: opened ? rating > 0 : was.rated });
   return (
     <Sheet opened={opened} onSheetClosed={onClosed} swipeToClose backdrop closeByBackdropClick style={{ height: 'auto' }} className="ck-rate-sheet">
       <div className="ck-sheet-grabber" aria-hidden="true" />
@@ -26,15 +31,8 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
         <div className="left">
           <b>Rate this recipe</b>
         </div>
-        <div className="right">
-          {rating > 0 && (
-            <Link sheetClose onClick={() => onRate(0)}>
-              Clear
-            </Link>
-          )}
-        </div>
       </Toolbar>
-      {/* no PageContent: five rows need no scrolling (as UnitSheet) */}
+      {/* no PageContent: six rows need no scrolling (as UnitSheet) */}
       <div className="ck-rate-sheet-body">
         <List dividers className="ck-rate-list">
           {RATINGS.map((r) => (
@@ -48,6 +46,13 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
               </span>
             </ListItem>
           ))}
+          {was.rated && (
+            <ListItem key="clear" className="ck-rate-clear" link noChevron sheetClose title="Clear rating" onClick={() => onRate(0)}>
+              <span slot="media">
+                <Stars rating={0} size={18} />
+              </span>
+            </ListItem>
+          )}
         </List>
       </div>
     </Sheet>

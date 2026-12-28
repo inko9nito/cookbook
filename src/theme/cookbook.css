@@ -633,13 +633,17 @@ html.ios .searchbar {
 }
 .ck-star-words b { font-size: 16px; font-weight: 600; color: var(--ck-fg); }
 .ck-star-row {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 6px;
   margin: 0 var(--ck-sheet-inset); padding-bottom: max(var(--ck-sheet-inset), var(--f7-safe-area-bottom));
 }
-.ck-star-scale { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ck-star-scale { flex: 1; display: grid; grid-template-columns: 46px repeat(5, 1fr); touch-action: none; user-select: none; -webkit-user-select: none; }
 .ck-star-scale button { display: grid; place-items: center; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; -webkit-touch-callout: none; }
-.ck-star-scale button > .lucide { width: min(42px, 100%); height: 42px; fill: var(--ck-strong); }
+.ck-star-scale button > .lucide { width: min(40px, 100%); height: 40px; fill: var(--ck-strong); }
 .ck-star-scale button.on > .lucide { fill: var(--ck-fg); }
+/* no rating, left of the stars: an outline, smaller and set apart, so it never reads as a sixth star; dark once picked */
+.ck-star-scale button.ck-star-none { justify-items: start; color: var(--ck-muted); }
+.ck-star-scale button.ck-star-none.ck-star-none-on { color: var(--ck-fg); }
+.ck-star-scale button.ck-star-none > .lucide { width: 32px; height: 32px; fill: none; }
 .ck-star-scale-five button.on > .lucide { fill: var(--ck-accent); }
 .ck-chef.ck-star-chef { flex: none; width: 62px; height: 62px; margin: -6px 0 -4px; }
 .ck-star-pop > .lucide { animation: ck-star-pop 320ms cubic-bezier(0.3, 1.6, 0.6, 1) both; animation-delay: inherit; }
@@ -891,9 +895,19 @@ swiper-container.ck-hero-swiper {
 .ck-stats > div:first-child { border-left: 0; }
 .ck-stats b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ck-stats span { font-size: 12px; color: var(--ck-muted); }
-/* issue #38: the rating is a button over its whole third of the row; until it's rated it says Rate, in the ink of links */
+/* issue #38: the rating is a button over its whole third of the row: its stars, then what it means, in the row's own
+   label; until it's rated the stars are empty and it asks How was it?, in the ink of links */
 .ck-rate-button { display: grid; gap: 2px; justify-items: center; align-content: start; width: 100%; min-height: 44px; color: var(--ck-fg); }
-.ck-rate-button:not(:has(.on)) b { color: var(--ck-accent-ink); }
+.ck-rate-button > .ck-stars { height: 28px; align-items: center; }
+.ck-rate-button:not(:has(.on)) > span:last-child { color: var(--ck-accent-ink); font-weight: 600; }
+/* a rating just given lands (the user asked to see it): the stars pop in one by one, then the chef on the photo */
+.ck-stars-landing svg.on { animation: ck-star-land 340ms cubic-bezier(0.3, 1.6, 0.6, 1) both; }
+.ck-chef.ck-chef-landing { animation: ck-chef-land 460ms cubic-bezier(0.3, 1.6, 0.5, 1) 560ms both; }
+@keyframes ck-star-land { from { transform: scale(0); } }
+@keyframes ck-chef-land { from { transform: translateY(-20px) scale(0.4) rotate(-20deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ck-stars-landing svg.on, .ck-chef.ck-chef-landing { animation: none; }
+}
 .ck-stars { display: inline-flex; gap: 2px; }
 .ck-stars svg { fill: var(--ck-strong); }
 .ck-stars svg.on { fill: var(--ck-fg); }

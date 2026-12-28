@@ -2972,15 +2972,16 @@ async function swipeLeft(ctx, page, locator) {
   const RATE = '.sheet-modal.modal-in.ck-star-sheet';
   const rateTile = () => page.locator(`${CUR} .ck-card`, { hasText: 'Mustard Dill' });
   const scale = async () => `${await page.locator(`${RATE} .ck-star-scale button.on`).count()} ${(await page.locator(`${RATE} .ck-star-words > *`).allTextContents()).join(' | ')}`;
-  const pageRating = () => page.locator(`${CUR} .ck-rate-button b`).textContent();
+  const pageRating = () => page.locator(`${CUR} .ck-rate-button`).evaluate((b) => `${b.querySelectorAll('.on').length} ${b.textContent.trim()}`);
   const openRate = async () => { await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700); };
-  const starAt = async (n) => { const b = await page.locator(`${RATE} .ck-star-scale button`).nth(n - 1).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  // 0 is no rating, left of the stars
+  const starAt = async (n) => { const b = await page.locator(`${RATE} .ck-star-scale button`).nth(n).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
   const rateClosed = async () => { await page.waitForTimeout(1500); if (await page.locator(RATE).count()) throw new Error('rating leaves the sheet open'); };
   await step('38a-unrated', async () => {
     if (await rateTile().locator('.ck-stars').count()) throw new Error('an unrated tile shows stars');
     await rateTile().tap(); await page.waitForTimeout(1000);
     const button = page.locator(`${CUR} .ck-rate-button`);
-    if ((await button.textContent()).trim() !== 'Rate') throw new Error(`unrated reads "${await button.textContent()}"`);
+    if ((await pageRating()) !== '0 How was it?' || (await button.locator('.ck-stars svg').count()) !== 5) throw new Error(`unrated reads "${await pageRating()}"`);
     const box = await button.boundingBox();
     if (box.height < 44 || box.width < 44) throw new Error(`the rating is ${box.width.toFixed(0)} × ${box.height.toFixed(0)}px to tap`);
   });
@@ -2988,12 +2989,12 @@ async function swipeLeft(ctx, page, locator) {
   // short (the user: "too tall and too busy"): the words and the stars, no title and no buttons but the stars
   await step('38b-rate-sheet', async () => {
     await openRate();
-    if ((await scale()) !== '0 Slide to rate') throw new Error(`unrated, the sheet reads ${await scale()}`);
+    if ((await scale()) !== '0 How was it?') throw new Error(`unrated, the sheet reads ${await scale()}`);
     const { height } = await page.locator(RATE).boundingBox();
     if (height > 150) throw new Error(`the rating sheet is ${height}px tall`);
     if (await page.locator(`${RATE} :is(.toolbar, .link, .button)`).count()) throw new Error('the rating sheet has more than its stars');
     const names = await page.locator(`${RATE} .ck-star-scale button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).join('; '));
-    if (names !== '1 star, Not for me; 2 stars, Just OK; 3 stars, Good; 4 stars, Really good; 5 stars, Favorite') throw new Error(`VoiceOver reads ${names}`);
+    if (names !== 'No rating; 1 star, Not for me; 2 stars, Just OK; 3 stars, Good; 4 stars, Really good; 5 stars, Favorite') throw new Error(`VoiceOver reads ${names}`);
   });
   // sliding changes the stars and the words under the finger, and saves nothing until it lifts; drifting down doesn't
   // drag the sheet
@@ -3006,7 +3007,7 @@ async function swipeLeft(ctx, page, locator) {
     const faces = new Set([await face(`${RATE} .ck-star-chef`)]);
     const [stars, chef] = await Promise.all(['.ck-star-scale', '.ck-star-chef'].map((s) => page.locator(`${RATE} ${s}`).boundingBox()));
     if (chef.x < stars.x + stars.width) throw new Error('the chef isn’t on the right of the stars');
-    for (const n of [2, 3, 4, 5, 4]) {
+    for (const n of [2, 3, 4, 0, 5, 4]) {
       const at = await starAt(n);
       await touch('touchMove', { x: at.x, y: at.y + n * 4 }); await page.waitForTimeout(n === 5 ? 700 : 120);
       seen.push(await scale());
@@ -3016,20 +3017,22 @@ async function swipeLeft(ctx, page, locator) {
         await page.screenshot({ path: path.join(OUT, '38b2-five.png') });
       }
     }
-    const want = ['1 Not for me | I won’t make it again', '2 Just OK | I probably won’t make it again', '3 Good | Worth another try, with changes', '4 Really good | I’d gladly make it again', '5 Favorite | One of my very best', '4 Really good | I’d gladly make it again'];
+    const want = ['1 Not for me | I won’t make it again', '2 Just OK | I probably won’t make it again', '3 Good | Worth another try, with changes', '4 Really good | I’d gladly make it again', '0 Not rated', '5 Favorite | One of my very best', '4 Really good | I’d gladly make it again'];
     if (seen.join('; ') !== want.join('; ')) throw new Error(`sliding reads ${seen.join('; ')}`);
-    if (faces.size !== 5) throw new Error(`five ratings show ${faces.size} different faces`);
-    if ((await pageRating()) !== 'Rate') throw new Error('sliding saves before the finger lifts');
+    if (faces.size !== 6) throw new Error(`five ratings and none show ${faces.size} different faces`);
+    if ((await pageRating()) !== '0 How was it?') throw new Error('sliding saves before the finger lifts');
     if (Math.abs((await page.locator(RATE).boundingBox()).y - top) > 1) throw new Error('sliding along the stars drags the sheet');
     await touch('touchEnd'); await cdp.detach(); await page.waitForTimeout(200);
   });
   await step('38c-rated', async () => {
     await rateClosed();
-    if ((await pageRating()) !== '4.0') throw new Error('sliding to 4 stars doesn’t show 4.0');
-    if ((await page.locator(`${CUR} .ck-rate-button .ck-stars .on`).count()) !== 4) throw new Error('4 stars doesn’t fill 4');
+    if ((await pageRating()) !== '4 Really good') throw new Error(`4 stars reads ${await pageRating()}`);
+    // the chef is the sticker on the photo, never in the row too (the user: don't repeat the hat twice)
+    if (await page.locator(`${CUR} .ck-stats .ck-chef`).count()) throw new Error('the row has a chef as well as the photo');
     if (!(await page.locator(`${CUR} .ck-recipe-chef:not(.ck-chef-kiss)`).count())) throw new Error('4 stars put no chef on the recipe page');
-    const [number, title] = await page.evaluate((cur) => ['.ck-rate-button b', '.ck-recipe-title'].map((s) => getComputedStyle(document.querySelector(`${cur} ${s}`)).color), CUR);
-    if (number !== title) throw new Error(`a rating is ${number}, not the text colour (only Rate is Tomato)`);
+    // what it means is a label like the row's others (the user: be consistent)
+    const looks = await page.locator(`${CUR} .ck-stats span:last-child`).evaluateAll((ls) => ls.map((l) => { const s = getComputedStyle(l); return [s.color, s.fontSize, s.fontWeight, Math.round(l.getBoundingClientRect().top)].join(' '); }));
+    if (looks.length !== 3 || new Set(looks).size !== 1) throw new Error(`the row's labels differ: ${looks.join('; ')}`);
   });
   await step('38d-rate-sheet-rated', async () => {
     await openRate();
@@ -3041,45 +3044,57 @@ async function swipeLeft(ctx, page, locator) {
     const at = await starAt(3);
     const now = await page.locator(`${RATE} .ck-star-scale`).evaluate((el, { x, y }) => {
       el.setPointerCapture = () => {};
-      for (const type of ['pointerdown', 'pointerup']) el.children[2].dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 7, button: 0 }));
-      return new Promise((done) => queueMicrotask(() => done([el.querySelectorAll('.on').length, document.querySelector('.ck-star-sheet.modal-in .ck-star-words b').textContent, document.querySelector('.view.tab-active .page-current .ck-rate-button b').textContent].join())));
+      for (const type of ['pointerdown', 'pointerup']) el.children[3].dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 7, button: 0 }));
+      return new Promise((done) => queueMicrotask(() => done([el.querySelectorAll('.on').length, document.querySelector('.ck-star-sheet.modal-in .ck-star-words b').textContent, document.querySelector('.view.tab-active .page-current .ck-rate-button').textContent].join())));
     }, at);
-    if (now !== '3,Good,4.0') throw new Error(`right after the tap: ${now}`);
+    if (now !== '3,Good,Really good') throw new Error(`right after the tap: ${now}`);
+    // behind the sheet the page keeps what it had; as the sheet goes, the new rating lands
+    await page.waitForTimeout(300);
+    if ((await pageRating()) !== '4 Really good') throw new Error(`behind the open sheet the page already reads ${await pageRating()}`);
+    await page.waitForTimeout(500);
+    const land = await page.evaluate((cur) => ['.ck-stars-landing svg.on', '.ck-chef-landing'].map((s) => document.querySelector(`${cur} ${s}`) && getComputedStyle(document.querySelector(`${cur} ${s}`)).animationName), CUR);
+    if (land.join() !== 'ck-star-land,ck-chef-land') throw new Error(`the new rating lands with ${land}`);
     await rateClosed();
-    if ((await pageRating()) !== '3.0') throw new Error('the pick isn’t saved');
+    if ((await pageRating()) !== '3 Good') throw new Error('the pick isn’t saved');
   });
-  // sliding away and back to the star it had keeps it; swiping down on the words closes the sheet; only a tap on it clears
+  // sliding away and back to the star it had keeps it, and so does tapping it; swiping down on the words closes the sheet
   await step('38d3-rate-back-to-the-same', async () => {
     await openRate();
     const cdp = await ctx.newCDPSession(page);
     const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
     await touch('touchStart', await starAt(3)); await touch('touchMove', await starAt(5)); await page.waitForTimeout(100); await touch('touchMove', await starAt(3)); await touch('touchEnd');
     await rateClosed();
-    if ((await pageRating()) !== '3.0') throw new Error(`sliding back to the same star leaves ${await pageRating()}`);
+    if ((await pageRating()) !== '3 Good') throw new Error(`sliding back to the same star leaves ${await pageRating()}`);
     await openRate();
     const w = await page.locator(`${RATE} .ck-star-words`).boundingBox();
     await touch('touchStart', { x: 196, y: w.y + 5 });
     for (let y = 20; y <= 120; y += 20) { await touch('touchMove', { x: 196, y: w.y + 5 + y }); await page.waitForTimeout(16); }
     await touch('touchEnd'); await cdp.detach(); await page.waitForTimeout(700);
     if (await page.locator(RATE).count()) throw new Error('swiping down doesn’t close the sheet');
-    if ((await pageRating()) !== '3.0') throw new Error('swiping down changes the rating');
+    if ((await pageRating()) !== '3 Good') throw new Error('swiping down changes the rating');
   });
   await step('38e-rating-cleared', async () => {
     await openRate();
-    const star = page.locator(`${RATE} .ck-star-scale button`).nth(2);
-    if (!(await star.getAttribute('aria-label')).endsWith('Your rating: tap to clear it')) throw new Error('VoiceOver isn’t told the star clears');
-    await star.tap(); await page.waitForTimeout(150);
-    if ((await scale()) !== '0 Rating cleared') throw new Error(`cleared, the sheet reads ${await scale()}`);
+    // no rating, left of the first star (the user couldn't find how to clear one); the star it has keeps it
+    await page.locator(`${RATE} .ck-star-scale button`).nth(3).tap(); await rateClosed();
+    if ((await pageRating()) !== '3 Good') throw new Error('tapping the star it has changes the rating');
+    await openRate();
+    const none = page.locator(`${RATE} .ck-star-none`);
+    const [n, first] = await Promise.all([none, page.locator(`${RATE} .ck-star-scale button`).nth(1)].map((l) => l.boundingBox()));
+    if (n.width < 44 || n.height < 44 || n.x + n.width > first.x + 1) throw new Error(`no rating is ${n.width} × ${n.height}px, ${first.x - n.x - n.width}px before the stars`);
+    await none.tap(); await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(OUT, '38e-no-rating.png') });
+    if ((await scale()) !== '0 Not rated') throw new Error(`cleared, the sheet reads ${await scale()}`);
     await rateClosed();
-    if ((await pageRating()) !== 'Rate') throw new Error('tapping the star it has leaves a rating');
+    if ((await pageRating()) !== '0 How was it?') throw new Error('no rating leaves a rating');
     if (await page.locator(`${CUR} .ck-recipe-chef`).count()) throw new Error('an unrated recipe’s page has a chef');
   });
   // as VoiceOver (or a keyboard) does it: a click without a finger
   await step('38f-rated-tile', async () => {
     await openRate();
-    await page.locator(`${RATE} .ck-star-scale button`).nth(4).evaluate((b) => b.click());
+    await page.locator(`${RATE} .ck-star-scale button`).nth(5).evaluate((b) => b.click());
     await rateClosed();
-    if ((await pageRating()) !== '5.0') throw new Error('a click without a finger doesn’t rate');
+    if ((await pageRating()) !== '5 Favorite') throw new Error('a click without a finger doesn’t rate');
     if (!(await page.locator(`${CUR} .ck-recipe-chef.ck-chef-kiss`).count())) throw new Error('five stars put no chef’s kiss on the recipe page');
     await page.screenshot({ path: path.join(OUT, '38f-chefs-kiss.png') });
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
@@ -3137,7 +3152,7 @@ async function swipeLeft(ctx, page, locator) {
     await page.goto(`${BASE}?slow=late`); await page.waitForTimeout(4500);
     await rateTile().tap(); await page.waitForTimeout(700);
     await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(500);
-    await page.locator(`${RATE} .ck-star-scale button`).nth(2).tap(); await page.waitForTimeout(3500);
+    await page.locator(`${RATE} .ck-star-scale button`).nth(3).tap(); await page.waitForTimeout(3500);
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
     const shown = await rateTile().evaluate((c) => `${c.querySelectorAll('.ck-stars .on').length} ${c.querySelectorAll('.ck-chef-small').length}`);
     if (shown !== '3 1') throw new Error(`back on the list, the tile has ${shown} (stars, chef)`);

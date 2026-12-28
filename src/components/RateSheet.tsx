@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Sheet } from 'framework7-react';
-import { Star } from 'lucide-react';
-import { RATINGS } from '../lib/ratings';
+import { Ban, Star } from 'lucide-react';
+import { NOT_RATED, RATINGS } from '../lib/ratings';
 import { ChefSticker } from './ui/Chef';
 import { afterPaint } from './ui/afterPaint';
 
 /** How long the new rating shows before the sheet closes, so you see it land; five stars, and the chef's kiss, longer. */
 const SHOWN_FOR = 600;
 const KISS_SHOWN_FOR = 1000;
-/** A finger that moved further than this wasn't tapping the star it's on. */
-const TAP = 10;
 
 type Props = {
   opened: boolean;
@@ -22,9 +20,10 @@ type Props = {
 /**
  * Issue #38: rating a recipe on a scale of five big stars, in a small bottom sheet. Slide along them or tap one: the
  * line above (over the finger, not under it) says what the rating means as it changes, and lifting the finger saves it
- * and closes the sheet, so there's no Done. Tapping the star it already has clears it. The chef after
- * the stars (always on their right, as everywhere) changes his face with them, blowing a kiss at five. The user picked this over a list of the ratings, and had the title, Done, Clear rating and the grey
- * bar behind the stars taken out: "too tall and too busy".
+ * and closes the sheet, so there's no Done. Left of the first star is no rating (the user couldn't find how to clear
+ * one when it was a tap on the star it had). The chef after the stars (always on their right, as everywhere) changes his
+ * face with them, blowing a kiss at five. The user picked this over a list of the ratings, and had the title, Done, a
+ * Clear rating button and the grey bar behind the stars taken out: "too tall and too busy".
  *
  * The slide is our own (approved by the user; Framework7 has no rating): pointer events that only pick a number.
  */
@@ -48,7 +47,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
     setPicked(stars);
   };
 
-  const finger = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const finger = useRef<number | null>(null);
   // set once the rating is given, until the sheet has closed: a tap's click comes after its finger is lifted
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (closing.current && clearTimeout(closing.current)), []);
@@ -66,31 +65,27 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
   };
 
   const under = (e: PointerEvent<HTMLDivElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    return Math.max(1, Math.min(5, Math.ceil(((e.clientX - box.left) / box.width) * 5)));
+    // no rating is narrower than a star, so by where each begins
+    const starts = [...e.currentTarget.children].map((c) => c.getBoundingClientRect().left);
+    return Math.max(0, starts.filter((x) => e.clientX >= x).length - 1);
   };
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (closing.current || finger.current || e.button !== 0) return;
+    if (closing.current || finger.current !== null || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    finger.current = e.pointerId;
     show(under(e));
   };
   const move = (e: PointerEvent<HTMLDivElement>) => {
-    const f = finger.current;
-    if (f?.id !== e.pointerId) return;
-    if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > TAP) f.moved = true;
-    show(under(e));
+    if (finger.current === e.pointerId) show(under(e));
   };
   const up = (e: PointerEvent<HTMLDivElement>) => {
-    const f = finger.current;
-    if (f?.id !== e.pointerId) return;
+    if (finger.current !== e.pointerId) return;
     finger.current = null;
-    const stars = under(e);
-    rate(!f.moved && stars === rating ? 0 : stars);
+    rate(under(e));
   };
   // iOS took the touch over (a call, its own gesture): nothing is rated
   const cancel = (e: PointerEvent<HTMLDivElement>) => {
-    if (finger.current?.id !== e.pointerId) return;
+    if (finger.current !== e.pointerId) return;
     finger.current = null;
     show(rating);
   };
@@ -102,7 +97,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
       <div className="ck-star-top">
         <div className="ck-sheet-grabber" aria-hidden="true" />
         <p className="ck-star-words" aria-live="polite">
-          <b>{now?.name ?? (picked === 0 ? 'Rating cleared' : 'Slide to rate')}</b>
+          <b>{now?.name ?? (picked === 0 ? NOT_RATED : 'How was it?')}</b>
           {now && <span>{now.means}</span>}
         </p>
       </div>
@@ -116,6 +111,9 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
           onPointerUp={up}
           onPointerCancel={cancel}
         >
+          <button type="button" className={`ck-star-none${picked === 0 ? ' ck-star-none-on' : ''}`} aria-label="No rating" aria-pressed={shown === 0} onClick={(e) => e.detail === 0 && rate(0)}>
+            <Ban strokeWidth={2.2} aria-hidden="true" />
+          </button>
           {[1, 2, 3, 4, 5].map((n) => {
             const on = n <= shown;
             const pop = on && n > lit;
@@ -125,10 +123,10 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
                 type="button"
                 className={`${on ? 'on' : ''}${pop ? ' ck-star-pop' : ''}`}
                 style={pop ? { animationDelay: `${(n - lit - 1) * 45}ms` } : undefined}
-                aria-label={`${n} ${n === 1 ? 'star' : 'stars'}, ${RATINGS[5 - n].name}${n === rating ? '. Your rating: tap to clear it' : ''}`}
+                aria-label={`${n} ${n === 1 ? 'star' : 'stars'}, ${RATINGS[5 - n].name}`}
                 aria-pressed={n === shown}
                 // the finger's own taps are handled above; this is VoiceOver's and a keyboard's
-                onClick={(e) => e.detail === 0 && rate(n === rating ? 0 : n)}
+                onClick={(e) => e.detail === 0 && rate(n)}
               >
                 <Star strokeWidth={0} aria-hidden="true" />
               </button>

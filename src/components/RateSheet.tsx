@@ -8,6 +8,8 @@ import { afterPaint } from './ui/afterPaint';
 /** How long the new rating shows before the sheet closes, so you see it land; five stars, and the chef's kiss, longer. */
 const SHOWN_FOR = 600;
 const KISS_SHOWN_FOR = 1000;
+/** How long after the star before it each one pops, in ms. */
+const NEXT_POP = 55;
 
 type Props = {
   opened: boolean;
@@ -55,8 +57,21 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
   const finger = useRef<number | null>(null);
   // set once the rating is given, until the sheet has closed: a tap's click comes after its finger is lifted
   const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (closing.current && clearTimeout(closing.current)), []);
+  // the rating given, until it's saved. Saving redraws everything that shows the recipe, and held the stars up mid-pop
+  // on the phone, so it waits for them; closing the sheet any sooner saves it there and then
+  const unsaved = useRef<(() => void) | null>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const saveNow = () => {
+    const save = unsaved.current;
+    unsaved.current = null;
+    save?.();
+  };
+  useEffect(() => () => {
+    if (closing.current) clearTimeout(closing.current);
+    saveNow();
+  }, []);
   const closed = () => {
+    saveNow();
     if (closing.current) clearTimeout(closing.current);
     closing.current = null;
     finger.current = null;
@@ -65,8 +80,17 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
   const rate = (stars: number) => {
     if (closing.current) return;
     show(stars);
-    if (stars !== rating) afterPaint(() => onRate(stars));
-    closing.current = setTimeout(onClosed, stars === 5 ? KISS_SHOWN_FOR : SHOWN_FOR);
+    if (stars !== rating) {
+      unsaved.current = () => onRate(stars);
+      afterPaint(() => {
+        const pops = row.current?.getAnimations({ subtree: true }) ?? [];
+        void Promise.allSettled(pops.map((a) => a.finished)).then(saveNow);
+      });
+    }
+    closing.current = setTimeout(() => {
+      saveNow();
+      onClosed();
+    }, stars === 5 ? KISS_SHOWN_FOR : SHOWN_FOR);
   };
 
   const under = (e: PointerEvent<HTMLDivElement>) => {
@@ -106,7 +130,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
           {now && <span>{now.means}</span>}
         </p>
       </div>
-      <div className="ck-star-row">
+      <div className="ck-star-row" ref={row}>
         <div
           className={`ck-star-scale${shown === 5 ? ' ck-star-scale-five' : ''}`}
           role="group"
@@ -127,7 +151,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
                 key={n}
                 type="button"
                 className={`${on ? 'on' : ''}${pop ? ' ck-star-pop' : ''}`}
-                style={pop ? { animationDelay: `${(n - lit - 1) * 45}ms` } : undefined}
+                style={pop ? { animationDelay: `${(n - lit - 1) * NEXT_POP}ms` } : undefined}
                 aria-label={`${n} ${n === 1 ? 'star' : 'stars'}, ${RATINGS[5 - n].name}`}
                 aria-pressed={n === shown}
                 // the finger's own taps are handled above; this is VoiceOver's and a keyboard's

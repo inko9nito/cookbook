@@ -2991,7 +2991,7 @@ async function swipeLeft(ctx, page, locator) {
     await openRate();
     if ((await scale()) !== '0 How was it?') throw new Error(`unrated, the sheet reads ${await scale()}`);
     const { height } = await page.locator(`${RATE} .sheet-modal-inner`).boundingBox();
-    if (height > 150) throw new Error(`the rating sheet is ${height}px tall`);
+    if (height < 144 || height > 152) throw new Error(`the rating sheet is ${height}px tall: cramped, or too tall`);
     // the see-through part he sits in leaves the page behind as it is
     if ((await page.locator(RATE).evaluate((s) => getComputedStyle(s).backdropFilter)) !== 'none') throw new Error('the page is blurred above the rating sheet');
     // no rating, no chef (the user: confusing); no rating and the stars go from edge to edge, 24px from each
@@ -3111,6 +3111,28 @@ async function swipeLeft(ctx, page, locator) {
     await rateClosed();
     if ((await pageRating()) !== '0 How was it?') throw new Error('no rating leaves a rating');
     if (await page.locator(`${CUR} .ck-recipe-chef`).count()) throw new Error('an unrated recipe’s page has a chef');
+  });
+  // saving redraws everything that shows the recipe, which froze the stars mid-pop on the phone: it waits for them
+  await step('38e2-save-waits-for-the-stars', async () => {
+    await openRate();
+    await page.evaluate(() => {
+      const scale = document.querySelector('.ck-star-sheet.modal-in .ck-star-scale');
+      window.ckPops = { most: 0, atSave: null };
+      const running = () => scale.getAnimations({ subtree: true }).filter((a) => a.playState !== 'finished').length;
+      const look = () => { if (window.ckPops.atSave !== null) return; window.ckPops.most = Math.max(window.ckPops.most, running()); requestAnimationFrame(look); };
+      look();
+      const seen = new MutationObserver(() => { window.ckPops.atSave = running(); seen.disconnect(); });
+      document.querySelectorAll('.ck-card').forEach((c) => seen.observe(c, { childList: true, subtree: true }));
+    });
+    const at = await starAt(5); await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(150);
+    // the stars whose turn hasn't come are still whole and empty
+    const last = await page.locator(`${RATE} .ck-star-scale svg`).nth(5).evaluate((s) => [getComputedStyle(s).transform, getComputedStyle(s).fill, getComputedStyle(document.querySelector('.ck-star-sheet .ck-star-scale button:not(.on) svg, .ck-stars svg:not(.on)')).fill]);
+    if (last[0] === 'none' && last[1] !== last[2]) throw new Error(`waiting its turn, the fifth star is ${last.join(', ')}`);
+    await rateClosed();
+    const pops = await page.evaluate(() => window.ckPops);
+    if (!pops.most || pops.atSave !== 0) throw new Error(`the rating is saved with ${pops.atSave} star animations running (of ${pops.most})`);
+    if ((await pageRating()) !== '5 Favorite') throw new Error('the rating isn’t saved');
+    await openRate(); await page.locator(`${RATE} .ck-star-none`).tap(); await rateClosed();
   });
   // as VoiceOver (or a keyboard) does it: a click without a finger
   await step('38f-rated-tile', async () => {

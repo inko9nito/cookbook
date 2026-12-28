@@ -3034,17 +3034,20 @@ async function swipeLeft(ctx, page, locator) {
   // Issue #38: Recipes filtered by rating, several at once, counted among what the other filters show
   const RATE_FILTER = '.sheet-modal.modal-in.ck-rate-filter';
   const pickRating = async (name) => { await page.locator(`${RATE_FILTER} li`, { hasText: name }).locator('a').tap(); await page.waitForTimeout(400); };
+  const ticked = async () => (await page.locator(`${RATE_FILTER} li`).evaluateAll((ls) => ls.filter((l) => l.querySelector('.ck-rate-check svg')).map((l) => l.querySelector('.item-title').textContent.trim()))).join();
   const cardStars = () => page.locator(`${CUR} .ck-card-grid .ck-card`).evaluateAll((cs) => cs.map((c) => c.querySelectorAll('.ck-stars .on').length).sort().join(''));
   await step('38g-rating-filter', async () => {
     const all = await cardStars();
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
     const rows = await page.locator(`${RATE_FILTER} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelector('.item-title').textContent.trim()} ${l.querySelector('.ck-rate-count').textContent}`));
     const count = (n) => [...all].filter((x) => x === String(n)).length;
-    const want = ['Favorite', 'Really good', 'Good', 'Just OK', 'Not for me', 'Not rated'].map((name, i) => `${name} ${count(5 - i)}`);
+    const want = [`Any ${all.length}`, ...['Favorite', 'Really good', 'Good', 'Just OK', 'Not for me', 'Not rated'].map((name, i) => `${name} ${count(5 - i)}`)];
     if (rows.join('|') !== want.join('|')) throw new Error(`the rating filter reads ${rows.join(', ')}, expected ${want.join(', ')}`);
-    if (await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).count()) throw new Error('Clear shows with no rating picked');
+    if ((await ticked()) !== 'Any') throw new Error(`with no rating picked, the ticked rows are ${await ticked()}`);
+    if ((await page.locator(`${RATE_FILTER} .toolbar a`).allTextContents()).join('|') !== 'Done') throw new Error('the bar has more than Done');
     await pickRating('Favorite');
     if (!(await page.locator(RATE_FILTER).count())) throw new Error('picking a rating closes the sheet: several can be picked');
+    if ((await ticked()) !== 'Favorite') throw new Error(`Favorite picked, the ticked rows are ${await ticked()}`);
     if (!/^5+$/.test(await cardStars())) throw new Error(`Favorite shows recipes with ${await cardStars()} stars`);
   });
   await step('38h-rating-filter-several', async () => {
@@ -3055,16 +3058,16 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('38i-rating-filter-none-found', async () => {
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(400);
+    await pickRating('Any');
     await pickRating('Not for me');
     await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
     if ((await cardStars()) !== '' || !(await page.locator(`${CUR} .ck-not-found`).count())) throw new Error('a rating no recipe has doesn’t say No recipes found');
   });
   await step('38j-rating-filter-cleared', async () => {
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(400);
+    await pickRating('Any');
     await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
-    if ((await filterButtons())[2] !== 'Rating' || (await cardStars()).length < 6) throw new Error('Clear doesn’t bring every recipe back');
+    if ((await filterButtons())[2] !== 'Rating' || (await cardStars()).length < 6) throw new Error('Any doesn’t bring every recipe back');
   });
 
   // Issue #58: Settings → Duplicates (?dupes adds a second Tahini Sauce, by name, and a second Corn pudding, by its ingredients)

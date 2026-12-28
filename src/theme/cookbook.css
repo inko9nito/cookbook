@@ -632,6 +632,7 @@ html.ios .searchbar {
   --f7-list-item-footer-text-color: var(--ck-muted);
 }
 .list.ck-rate-list .item-media { align-self: center; }
+.list.ck-rate-list .item-media > span { display: flex; } /* no room for text under the stars, which set them above the name */
 /* Each row reaches 12px past its text on both sides with round corners, so a pressed row (soft grey) is a whole shape and
    not a band cut off at the text; the lines between rows still end with the text. Only the rating given is tinted. */
 .list.ck-rate-list li { margin: 0 -12px; --f7-list-item-padding-horizontal: 12px; }

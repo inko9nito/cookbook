@@ -132,7 +132,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
       </div>
       <div className="ck-star-row" ref={row}>
         <div
-          className={`ck-star-scale${shown === 5 ? ' ck-star-scale-five' : ''}`}
+          className="ck-star-scale"
           role="group"
           aria-label="Rate this recipe"
           onPointerDown={down}

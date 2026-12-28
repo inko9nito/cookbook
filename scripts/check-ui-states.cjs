@@ -2997,7 +2997,7 @@ async function swipeLeft(ctx, page, locator) {
     // no rating, no chef (the user: confusing); no rating and the stars go from edge to edge, 24px from each
     if (await page.locator(`${RATE} .ck-chef`).count()) throw new Error('unrated, the sheet shows a chef');
     const ends = await page.locator(`${RATE} .ck-star-scale svg`).evaluateAll((s) => [s[0].getBoundingClientRect().left, innerWidth - s[5].querySelector('path').getBoundingClientRect().right]);
-    if (Math.abs(ends[0] - 24) > 1 || Math.abs(ends[1] - 24) > 2) throw new Error(`the stars' row ends ${ends.join('px and ')}px from the edges, not 24px`);
+    if (Math.abs(ends[0] - 24) > 1 || Math.abs(ends[1] - 24) > 1) throw new Error(`the stars' row ends ${ends.join('px and ')}px from the edges, not 24px`);
     if (await page.locator(`${RATE} :is(.toolbar, .link, .button)`).count()) throw new Error('the rating sheet has more than its stars');
     const names = await page.locator(`${RATE} .ck-star-scale button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).join('; '));
     if (names !== 'No rating; 1 star, Not for me; 2 stars, Just OK; 3 stars, Good; 4 stars, Really good; 5 stars, Favorite') throw new Error(`VoiceOver reads ${names}`);

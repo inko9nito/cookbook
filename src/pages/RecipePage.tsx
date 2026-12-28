@@ -4,10 +4,13 @@ import {
   f7,
 } from 'framework7-react';
 import {
-  BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, Star, ChevronDown, ChevronRight, ExternalLink,
+  BookOpen, CalendarDays, CookingPot, Ellipsis, Plus, ChevronDown, ChevronRight, ExternalLink,
   Pencil, Tags, BookPlus, BookMinus, CalendarPlus, ShoppingCart, Share, Copy, Merge, Trash2, PenLine, RefreshCw, Play,
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
+import Stars from '../components/ui/Stars';
+import ChefsKiss from '../components/ui/ChefsKiss';
+import RateSheet from '../components/RateSheet';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
 import AddToCookbookPopup from '../components/AddToCookbookPopup';
@@ -104,7 +107,7 @@ const siteOf = (url: string) => {
  * The tab bar is hidden here.
  */
 export default function RecipePage({ f7route, f7router }: Props) {
-  const { recipes, deleteRecipe, settings, changeSettings } = useStore();
+  const { recipes, saveRecipe, deleteRecipe, settings, changeSettings } = useStore();
   const { cookbooks, saveCookbook } = useCookbooks();
   const { planned, savePlanned } = usePlanner();
   const recipe = recipes.find((r) => r.id === f7route?.params.id);
@@ -116,6 +119,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
   });
   const [scaleOpen, setScaleOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [rateOpen, setRateOpen] = useState(false);
   const [mealFor, setMealFor] = useState<Day | null>(null);
   const [addingToCookbook, setAddingToCookbook] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
@@ -186,7 +190,7 @@ export default function RecipePage({ f7route, f7router }: Props) {
   };
   // a label (or its type, #69) opens Recipes showing just that: back to the list in the Recipes tab, or over to it
   const showRecipes = (filter: { filterTags: string[]; filterType: string | null }) => {
-    changeSettings(filter);
+    changeSettings({ ...filter, filterRatings: [] });
     if (f7router?.view.el.id === 'view-recipes') f7router.back(f7router.history[0], { force: true });
     else f7.tab.show('#view-recipes');
   };
@@ -249,25 +253,31 @@ export default function RecipePage({ f7route, f7router }: Props) {
       <RecipePhotos photos={recipe.photos} title={recipe.title} />
 
       <div className="ck-panel">
+        {/* issue #38: five stars earn the chef's kiss, stuck over the photo's bottom edge */}
+        {recipe.rating === 5 && <ChefsKiss className="ck-recipe-kiss" />}
         <div className="ck-panel-head">
           <h1 className="ck-recipe-title">{recipe.title}</h1>
         </div>
 
         <div className="ck-stats">
           <div>
-            <b>{recipe.rating ? recipe.rating.toFixed(1) : '–'}</b>
-            <span className="ck-stars" aria-label={`${recipe.rating} of 5 stars`}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Star key={n} size={11} strokeWidth={0} className={n <= recipe.rating ? 'on' : ''} />
-              ))}
-            </span>
+            {/* issue #38: tap to rate; it says Rate until then */}
+            <Link
+              noLinkClass
+              className="ck-rate-button"
+              onClick={() => setRateOpen(true)}
+              aria-label={recipe.rating ? `Rated ${recipe.rating} of 5 stars, change the rating` : 'Rate this recipe'}
+            >
+              <b>{recipe.rating ? recipe.rating.toFixed(1) : 'Rate'}</b>
+              <Stars rating={recipe.rating} size={11} />
+            </Link>
           </div>
           <div>
             <b>{recipe.timesMade}×</b>
             <span>made it</span>
           </div>
           <div>
-            {/* no time set: a dash, like an unrated recipe (#14 feedback: "0m" read as instant) */}
+            {/* no time set: a dash (#14 feedback: "0m" read as instant) */}
             <b>{recipe.minutes > 0 ? formatMinutes(recipe.minutes).replace(' hr ', 'h ').replace(' min', 'm').replace(' hr', 'h') : '–'}</b>
             <span>total time</span>
           </div>
@@ -490,6 +500,9 @@ export default function RecipePage({ f7route, f7router }: Props) {
       />
       {/* issue #64: its ingredients onto the grocery list, at the servings shown */}
       <AddRecipePopup recipe={addingToList ? recipe : null} servings={Math.round(recipe.servings * factor * 100) / 100} onClosed={() => setAddingToList(false)} />
+
+      {/* issue #38: the rating, from its stars at the top of the page */}
+      <RateSheet key="rate" opened={rateOpen} rating={recipe.rating} onRate={(rating) => saveRecipe({ ...recipe, rating })} onClosed={() => setRateOpen(false)} />
 
       {/* issue #153: Fill it in, on a bookmark: read the page again (reading links is the admin's, #146), or type it in */}
       <Menu

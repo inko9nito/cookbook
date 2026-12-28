@@ -15,7 +15,7 @@ const EFFECT = 'wave' as const;
 // made-up titles of different lengths, so the grey lines aren't all the same width
 const TITLES = ['Roast chicken with lemon', 'Tomato soup', 'Weeknight beef tacos', 'Banana bread', 'Green curry with tofu', 'Pancakes'];
 // issue #69: Recipes' Type ▾ and Tags ▾ buttons, not a row of chips
-const FILTER_WIDTHS = ['84px', '84px'];
+const FILTER_WIDTHS = ['84px', '84px', '96px'];
 
 /** A recipe tile still loading: the square photo, a title and a time. */
 export function RecipeCardSkeleton({ title = TITLES[0] }: { title?: string }) {

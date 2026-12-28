@@ -127,7 +127,7 @@ describe('settings', () => {
   test('defaults, then remembered (R1, R2)', async () => {
     const groceries = { groceryStores: [], groceryStore: '', groceryView: 'aisle', groceryAisles: {} };
     // issue #69: several tags match any of them unless "all" is picked; every type; the starting list of types
-    const types = { filterType: null, recipeTypes: DEFAULT_TYPES, typeCookbooks: [], keptCookbooks: [], notDuplicates: [] };
+    const types = { filterType: null, filterRatings: [], recipeTypes: DEFAULT_TYPES, typeCookbooks: [], keptCookbooks: [], notDuplicates: [] };
     expect(await getSettings(db.sql, A)).toEqual({ sort: 'newest', filterTags: [], filterMode: 'any', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });
     await saveSettings(db.sql, A, { sort: 'az' });
     expect(await saveSettings(db.sql, A, { filterTags: ['quick'], filterMode: 'all' })).toEqual({ sort: 'az', filterTags: ['quick'], filterMode: 'all', cookbookView: 'grid', cookbookSorts: {}, ...groceries, ...types });
@@ -135,6 +135,9 @@ describe('settings', () => {
     const mine = [{ id: 'dessert', name: 'Sweets' }, { id: 'soup', name: 'Soup' }, { id: 'x1', name: 'Breakfast' }];
     expect(await saveSettings(db.sql, A, { recipeTypes: mine, filterType: 'soup' })).toMatchObject({ recipeTypes: mine, filterType: 'soup' });
     await expect(saveSettings(db.sql, A, { recipeTypes: [{ id: 'y', name: '  ' }] })).rejects.toThrow();
+    // the ratings Recipes shows (#38), 0 being not rated
+    expect((await saveSettings(db.sql, A, { filterRatings: [5, 0] })).filterRatings).toEqual([5, 0]);
+    await expect(saveSettings(db.sql, A, { filterRatings: [6] })).rejects.toThrow();
     // the Cookbooks tab's tiles or list (#25) is remembered the same way
     expect((await saveSettings(db.sql, A, { cookbookView: 'list' })).cookbookView).toBe('list');
     // and each cookbook's sort (#95)

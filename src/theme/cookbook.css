@@ -47,6 +47,7 @@
   --ck-accent-ink: #c4421c; /* Tomato for text: passes 4.5:1 on white and on the grey page */
   --ck-accent-on-dark: #f2805c; /* Tomato for text on the dark toast (Undo): passes 4.5:1 on --ck-fg */
   --ck-accent-tint: color-mix(in srgb, var(--ck-accent) 13%, var(--ck-surface));
+  --ck-kiss-cheek: #ff9d86; /* the blush on the chef's kiss sticker (#38) */
   --ck-error: #d1291f; /* also the destructive red (Delete, Discard): 5.2:1 on white, 4.8:1 on the grey page */
   /* The app's font (issue #135, replacing Fredoka and Nunito from issue #21, which started to look like Comic Sans):
      Parkinsans for both titles and buttons (--ck-font-display) and reading (--ck-font), at 90% of its size (it runs
@@ -613,12 +614,32 @@ html.ios .searchbar {
 .ck-type-tile-count { font-size: 11px; color: var(--ck-fg2); } /* --ck-muted is too faint on the soft tile */
 /* the sheet's grabber, like cook mode's card: it swipes down to close. It sits in the header's top margin (Framework7
    pins the header to the sheet's top), so the title stays 24px from the edge (#55) */
-.sheet-modal.ck-type-sheet .ck-sheet-grabber {
+.sheet-modal.ck-type-sheet .ck-sheet-grabber,
+.sheet-modal.ck-rate-sheet .ck-sheet-grabber {
   width: 36px; height: 5px; margin: 6px auto 0; border-radius: 9999px; background-color: var(--ck-strong);
 }
 
 .ck-type-tile.ck-type-tile-on { box-shadow: inset 0 0 0 2px var(--ck-accent); background-color: var(--ck-surface); }
 .ck-type-tile.ck-type-tile-on .ck-icon { color: var(--ck-accent-ink); }
+
+/* Rating a recipe (issue #38): a row per rating, its stars, then its name over what it means; ✓ on the one given */
+.sheet-modal.ck-rate-sheet .ck-rate-sheet-body { padding-top: var(--f7-toolbar-height); }
+.sheet-modal .list.ck-rate-list {
+  margin: 0 var(--ck-sheet-inset); padding-bottom: calc(var(--ck-sheet-inset) + var(--f7-safe-area-bottom) - 10px);
+  --f7-list-item-padding-horizontal: 0px;
+  --f7-list-item-title-font-weight: 600;
+  --f7-list-item-footer-font-size: 14px;
+  --f7-list-item-footer-text-color: var(--ck-muted);
+}
+.list.ck-rate-list .item-media { align-self: center; }
+/* Favorite, the top row, with its sticker before the ✓: a soft Tomato card, its text still in line with the other rows */
+.list.ck-rate-list li.ck-rate-five { border-radius: 14px; background-color: var(--ck-accent-tint); margin: 0 -12px 6px; --f7-list-item-padding-horizontal: 12px; --f7-list-item-footer-text-color: var(--ck-fg2); /* --ck-muted is too faint on the tint */ }
+.list.ck-rate-list li.ck-rate-five .item-inner::after { display: none; }
+.list.ck-rate-list .item-after { align-self: center; color: var(--ck-accent-ink); }
+.list.ck-rate-list .item-after > span { display: flex; align-items: center; }
+.ck-rate-check { display: grid; width: 18px; }
+.ck-rate-count { margin-right: 10px; color: var(--ck-fg2); font-variant-numeric: tabular-nums; }
+.ck-kiss.ck-rate-kiss { width: 56px; height: 56px; margin: -10px 10px -10px 0; }
 
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */
 .stepper.ck-stepper { gap: 10px; }
@@ -718,6 +739,22 @@ html.ios .subnavbar.ck-search-bar .searchbar { flex: none; width: auto; margin: 
   position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%;
   display: grid; place-items: center; background-color: var(--ck-overlay-button); color: var(--ck-surface);
 }
+/* The chef's kiss (issue #38): the sticker five stars earn, on the photo's bottom right corner, a third of its width.
+   The photo is square, so a margin in % of the tile's width reaches its bottom edge. After the photo in the markup, so
+   it's drawn over it. No drop shadow: a filter on every tile is a drawing layer each */
+.ck-kiss { display: block; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ck-kiss.ck-card-kiss { position: absolute; top: 0; right: -4px; width: 33%; aspect-ratio: 1; margin-top: calc(67% + 2px); }
+.ck-kiss.ck-recipe-kiss { position: absolute; top: -78px; right: 20px; width: 92px; height: 92px; }
+.ck-kiss-rim { stroke: var(--ck-strong); stroke-width: 13; }
+.ck-kiss-edge { stroke: var(--ck-surface); stroke-width: 11; }
+.ck-kiss-hat { fill: var(--ck-surface); stroke: var(--ck-fg); stroke-width: 2.8; }
+.ck-kiss-fold { stroke: var(--ck-strong); stroke-width: 2.4; }
+.ck-kiss-band { stroke: var(--ck-accent); stroke-width: 5; }
+.ck-kiss-cheek { fill: var(--ck-kiss-cheek); }
+.ck-kiss-line { stroke: var(--ck-fg); stroke-width: 2.8; }
+.ck-kiss-eye { fill: var(--ck-fg); }
+.ck-kiss-glint { fill: var(--ck-surface); }
+.ck-kiss-heart { fill: var(--ck-accent); stroke: var(--ck-fg); stroke-width: 1.3; }
 .ck-card-body { display: grid; gap: 2px; align-content: start; padding: 8px 2px 0; }
 .ck-card-title {
   font-size: 14px; font-weight: 600; line-height: 1.3;
@@ -821,9 +858,14 @@ swiper-container.ck-hero-swiper {
 .ck-stats > div:first-child { border-left: 0; }
 .ck-stats b { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ck-stats span { font-size: 12px; color: var(--ck-muted); }
+/* issue #38: the rating is a button over its whole third of the row; until it's rated it says Rate, in the ink of links */
+.ck-rate-button { display: grid; gap: 2px; justify-items: center; align-content: start; width: 100%; min-height: 44px; color: var(--ck-fg); }
+.ck-rate-button:not(:has(.on)) b { color: var(--ck-accent-ink); }
 .ck-stars { display: inline-flex; gap: 2px; }
 .ck-stars svg { fill: var(--ck-strong); }
 .ck-stars svg.on { fill: var(--ck-fg); }
+/* five stars stand out from the rest, in Tomato wherever they show (#38) */
+.ck-stars.ck-stars-five svg.on { fill: var(--ck-accent); }
 .ck-actions4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .ck-action { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ck-fg2); }
 .ck-action-icon { width: 44px; height: 44px; border-radius: 9999px; display: grid; place-items: center; background-color: var(--ck-soft); color: var(--ck-fg); }

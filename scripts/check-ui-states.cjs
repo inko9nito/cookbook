@@ -3131,6 +3131,18 @@ async function swipeLeft(ctx, page, locator) {
     if ((await filterButtons())[2] !== 'Rating' || (await cardStars()).length < 6) throw new Error('Any doesn’t bring every recipe back');
   });
 
+  // the list the recipe page asked for arrives after the rating is saved, made before it: the tile keeps the rating (the
+  // user: the hat wasn't there until they opened the recipe again)
+  await step('38k-rating-kept-over-an-older-list', async () => {
+    await page.goto(`${BASE}?slow=late`); await page.waitForTimeout(4500);
+    await rateTile().tap(); await page.waitForTimeout(700);
+    await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(500);
+    await page.locator(`${RATE} .ck-star-scale button`).nth(2).tap(); await page.waitForTimeout(3500);
+    await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
+    const shown = await rateTile().evaluate((c) => `${c.querySelectorAll('.ck-stars .on').length} ${c.querySelectorAll('.ck-chef-small').length}`);
+    if (shown !== '3 1') throw new Error(`back on the list, the tile has ${shown} (stars, chef)`);
+  });
+
   // Issue #58: Settings → Duplicates (?dupes adds a second Tahini Sauce, by name, and a second Corn pudding, by its ingredients)
   const DUP = '#view-settings .page-current';
   const dupTitles = () => page.locator(`${DUP} .ck-dup-why`).allTextContents();

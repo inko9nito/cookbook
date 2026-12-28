@@ -3165,13 +3165,18 @@ async function swipeLeft(ctx, page, locator) {
 
   // Issue #38: Recipes filtered by rating, several at once, from tiles like the Type filter's
   const RATE_FILTER = '.sheet-modal.modal-in.ck-rating-sheet';
-  const pickRating = async (name) => { await page.locator(`${RATE_FILTER} .ck-type-tile[aria-label="${name}"]`).tap(); await page.waitForTimeout(400); };
-  const ticked = async () => (await page.locator(`${RATE_FILTER} .ck-type-tile-on`).evaluateAll((ts) => ts.filter((t) => t.getAttribute('aria-pressed') === 'true').map((t) => t.textContent.trim()))).join();
+  const pickRating = async (name) => { await page.locator(`${RATE_FILTER} .ck-type-tile[aria-label^="${name}"]`).tap(); await page.waitForTimeout(400); };
+  const ticked = async () => (await page.locator(`${RATE_FILTER} .ck-type-tile-on`).evaluateAll((ts) => ts.filter((t) => t.getAttribute('aria-pressed') === 'true').map((t) => t.querySelector('.ck-type-tile-name').textContent))).join();
   const cardStars = () => page.locator(`${CUR} .ck-card-grid .ck-card`).evaluateAll((cs) => cs.map((c) => c.querySelectorAll('.ck-stars .on').length).sort().join(''));
   await step('38g-rating-filter', async () => {
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    const tiles = await page.locator(`${RATE_FILTER} .ck-type-tile`).evaluateAll((ts) => ts.map((t) => `${t.textContent.trim()} ${t.querySelectorAll('.ck-stars .on').length}${t.querySelector('.ck-chef-small') ? ' chef' : ''}`));
+    const tiles = await page.locator(`${RATE_FILTER} .ck-type-tile`).evaluateAll((ts) => ts.map((t) => `${t.querySelector('.ck-type-tile-name').textContent} ${t.querySelectorAll('.ck-stars .on').length}${t.querySelector('.ck-chef-small') ? ' chef' : ''}`));
     if (tiles.join('|') !== 'Any rating 0|Favorite 5 chef|Really good 4 chef|Good 3 chef|Just OK 2 chef|Not for me 1 chef|Not rated 0') throw new Error(`the rating filter reads ${tiles.join(', ')}`);
+    // how many recipes have each, as on the type tiles (the user asked); every recipe is in one of them
+    const stars = await cardStars(), all = await page.locator(`${CUR} .ck-card-grid .ck-card`).count();
+    const counts = await page.locator(`${RATE_FILTER} .ck-type-tile-count`).allTextContents();
+    const want = [5, 4, 3, 2, 1, 0].map((n) => [...stars].filter((x) => +x === n).length).map((n) => (n ? `${n} ${n === 1 ? 'recipe' : 'recipes'}` : 'None yet'));
+    if (stars.length !== all || counts.join('|') !== want.join('|')) throw new Error(`the rating tiles count ${counts.join(', ')}, not ${want.join(', ')}`);
     if ((await ticked()) !== 'Any rating') throw new Error(`with no rating picked, the picked tiles are ${await ticked()}`);
     if ((await page.locator(`${RATE_FILTER} .toolbar a`).allTextContents()).join('|') !== 'Done') throw new Error('the bar has more than Done');
     await pickRating('Favorite');

@@ -86,6 +86,9 @@ export default function RecipesPage({ f7router }: Props) {
     const id = typeOf(r, types)?.id ?? NO_TYPE;
     typeCountsShown.set(id, (typeCountsShown.get(id) ?? 0) + 1);
   }
+  // and the Rating sheet those of each rating, among those the type and tags show
+  const ratingCounts = new Map<number, number>();
+  for (const r of recipes) if (ofType(r) && hasTags(r)) ratingCounts.set(r.rating, (ratingCounts.get(r.rating) ?? 0) + 1);
   // search: titles with every word typed, among the recipes the chips show
   const words = searchWords(query);
   const found = searchByTitle(shown, words);
@@ -259,6 +262,7 @@ export default function RecipesPage({ f7router }: Props) {
         key="rating-sheet"
         opened={ratingOpen}
         picked={ratings}
+        counts={ratingCounts}
         onPick={(filterRatings) => changeSettings({ filterRatings })}
         onClosed={() => setRatingOpen(false)}
       />

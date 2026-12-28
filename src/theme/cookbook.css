@@ -636,7 +636,7 @@ html.ios .searchbar {
 /* Each row reaches 12px past its text on both sides with round corners, with 6px between rows so the pick and a pressed row (soft grey) stay apart, each a whole shape and
    not a band cut off at the text; the lines between rows still end with the text. Only the rating given is tinted. */
 .list.ck-rate-list li { margin: 0 -12px; --f7-list-item-padding-horizontal: 12px; }
-.list.ck-rate-list .item-link { border-radius: 14px; margin: 3px 0; --f7-list-link-pressed-bg-color: var(--ck-soft); }
+.list.ck-rate-list .item-link { border-radius: 14px; margin: 6px 0; --f7-list-link-pressed-bg-color: var(--ck-soft); }
 .list.ck-rate-list .item-inner::after { width: auto; right: 12px; }
 .list.ck-rate-list li.ck-rate-on .item-link:not(.active-state) { background-color: var(--ck-accent-tint); transition-duration: 0ms; } /* the pick shows at once (Framework7 fades it in over 300ms) */
 .list.ck-rate-list li:is(.ck-rate-on, :has(.active-state)) { --f7-list-item-footer-text-color: var(--ck-fg2); } /* --ck-muted is too faint on the tint and the grey */

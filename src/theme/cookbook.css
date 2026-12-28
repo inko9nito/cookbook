@@ -644,16 +644,16 @@ html.ios .searchbar {
 }
 .ck-star-words b { font-size: 16px; font-weight: 600; color: var(--ck-fg); }
 .ck-star-row {
-  margin: 0 var(--ck-sheet-inset); padding-bottom: max(32px, calc(var(--f7-safe-area-bottom) + 14px)); /* room under the stars, clear of the home indicator (the user: cramped) */
+  margin: 0 40px; padding-bottom: max(32px, calc(var(--f7-safe-area-bottom) + 14px)); /* room under the stars, clear of the home indicator (the user: cramped) */
 }
-.ck-star-scale { display: grid; grid-template-columns: 50px repeat(5, 1fr); margin-right: calc((233px - 100%) / 9); /* the last star's own edge (not its column's) on the sheet's 24px, at any width: 50px, and five stars drawn 36.7px wide */ touch-action: none; user-select: none; -webkit-user-select: none; }
+.ck-star-scale { display: grid; grid-template-columns: calc(28px + (100% - 182px) * 0.265) repeat(5, 1fr); margin-right: calc((182px - 100%) / 12.6); /* at any width: the last star's own edge (not its column's) 40px from the sheet's, and no rating 2.3 times as far from the stars as they are from each other (182px is no rating and five stars as drawn) */ touch-action: none; user-select: none; -webkit-user-select: none; }
 .ck-star-scale button { display: grid; place-items: center; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; -webkit-touch-callout: none; }
-.ck-star-scale button > .lucide { width: min(44px, 100%); height: 44px; fill: var(--ck-strong); }
+.ck-star-scale button > .lucide { width: min(37px, 100%); height: 37px; fill: var(--ck-strong); }
 .ck-star-scale button.on > .lucide { fill: var(--ck-accent); }
 /* no rating, left of the stars: an outline, smaller and set apart, so it never reads as a sixth star; dark once picked */
-.ck-star-scale button.ck-star-none { justify-items: start; color: var(--ck-muted); }
+.ck-star-scale button.ck-star-none { width: 44px; justify-items: start; color: var(--ck-muted); }
 .ck-star-scale button.ck-star-none.ck-star-none-on { color: var(--ck-fg); }
-.ck-star-scale button.ck-star-none > .lucide { width: 32px; height: 32px; fill: none; }
+.ck-star-scale button.ck-star-none > .lucide { width: 28px; height: 28px; fill: none; }
 /* he takes his own taps, and does nothing with them: let through, they'd land on the backdrop and close the sheet */
 .ck-chef.ck-star-chef { pointer-events: auto; }
 /* a tap on a later star lights them one after the other: each stays a full, empty star until its turn */

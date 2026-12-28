@@ -2994,10 +2994,11 @@ async function swipeLeft(ctx, page, locator) {
     if (height < 144 || height > 152) throw new Error(`the rating sheet is ${height}px tall: cramped, or too tall`);
     // the see-through part he sits in leaves the page behind as it is
     if ((await page.locator(RATE).evaluate((s) => getComputedStyle(s).backdropFilter)) !== 'none') throw new Error('the page is blurred above the rating sheet');
-    // no rating, no chef (the user: confusing); no rating and the stars go from edge to edge, 24px from each
+    // no rating, no chef (the user: confusing); no rating and the stars keep 40px from both sides, and no rating stands well apart from them
     if (await page.locator(`${RATE} .ck-chef`).count()) throw new Error('unrated, the sheet shows a chef');
-    const ends = await page.locator(`${RATE} .ck-star-scale svg`).evaluateAll((s) => [s[0].getBoundingClientRect().left, innerWidth - s[5].querySelector('path').getBoundingClientRect().right]);
-    if (Math.abs(ends[0] - 24) > 1 || Math.abs(ends[1] - 24) > 1) throw new Error(`the stars' row ends ${ends.join('px and ')}px from the edges, not 24px`);
+    const ends = await page.locator(`${RATE} .ck-star-scale svg`).evaluateAll((s) => { const at = s.map((x) => x.querySelector('path').getBoundingClientRect()), none = s[0].getBoundingClientRect(); return [none.left, innerWidth - at[5].right, at[1].left - none.right, at[2].left - at[1].right]; });
+    if (Math.abs(ends[0] - 40) > 1 || Math.abs(ends[1] - 40) > 1) throw new Error(`the stars' row ends ${ends.slice(0, 2).join('px and ')}px from the edges, not 40px`);
+    if (ends[2] < 2 * ends[3]) throw new Error(`no rating is ${ends[2]}px from the stars, which are ${ends[3]}px apart`);
     if (await page.locator(`${RATE} :is(.toolbar, .link, .button)`).count()) throw new Error('the rating sheet has more than its stars');
     const names = await page.locator(`${RATE} .ck-star-scale button`).evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')).join('; '));
     if (names !== 'No rating; 1 star, Not for me; 2 stars, Just OK; 3 stars, Good; 4 stars, Really good; 5 stars, Favorite') throw new Error(`VoiceOver reads ${names}`);

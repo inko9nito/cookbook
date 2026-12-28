@@ -1,14 +1,15 @@
-import { useState } from 'react';
-import { Sheet, Toolbar, List, ListItem } from 'framework7-react';
-import { Check } from 'lucide-react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Sheet } from 'framework7-react';
+import { Star } from 'lucide-react';
 import { RATINGS } from '../lib/ratings';
-import Stars from './ui/Stars';
 import ChefsKiss from './ui/ChefsKiss';
-import { inlineIcon } from './ui/icons';
 import { afterPaint } from './ui/afterPaint';
 
-/** How long the new pick shows before the sheet closes, so you see it land. */
-const SHOWN_FOR = 280;
+/** How long the new rating shows before the sheet closes, so you see it land; five stars, and the chef's kiss, longer. */
+const SHOWN_FOR = 600;
+const KISS_SHOWN_FOR = 1000;
+/** A finger that moved further than this wasn't tapping the star it's on. */
+const TAP = 10;
 
 type Props = {
   opened: boolean;
@@ -19,58 +20,120 @@ type Props = {
 };
 
 /**
- * Issue #38: rating a recipe, in a bottom sheet (the user's direction, over a menu) with what each rating means. Like
- * the type sheet: a grabber and a title; tapping a row highlights it at once,
- * rates the recipe and closes the sheet. Only the rating
- * given is tinted (with its ✓): Favorite always was, which read as picked.
- * On a rated recipe the last row is Clear rating (the user's direction: alone in the corner, Clear read as Done).
+ * Issue #38: rating a recipe on a scale of five big stars, in a small bottom sheet. Slide along them or tap one: the
+ * line above (over the finger, not under it) says what the rating means as it changes, and lifting the finger saves it
+ * and closes the sheet, so there's no Done. Tapping the star it already has clears it. At five the last star turns into
+ * the chef's kiss. The user picked this over a list of the ratings, and had the title, Done, Clear rating and the grey
+ * bar behind the stars taken out: "too tall and too busy".
+ *
+ * The slide is our own (approved by the user; Framework7 has no rating): pointer events that only pick a number.
  */
 export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
-  // settled as the sheet opens, so the row doesn't come or go (and the sheet jump) while it closes on a new rating
-  const [was, setWas] = useState({ opened, rated: rating > 0 });
-  // the pick shows in the tap itself, before the recipe is saved and everything showing it is drawn again
+  // what the stars show: the finger's pick, before it's saved, else the recipe's rating
   const [picked, setPicked] = useState<number | null>(null);
-  if (was.opened !== opened) {
-    setWas({ opened, rated: opened ? rating > 0 : was.rated });
-    if (opened) setPicked(null);
+  // how many stars were lit before the last change: only the ones after it pop
+  const [lit, setLit] = useState(rating);
+  const [wasOpened, setWasOpened] = useState(opened);
+  if (wasOpened !== opened) {
+    setWasOpened(opened);
+    if (opened) {
+      setPicked(null);
+      setLit(rating);
+    }
   }
   const shown = picked ?? rating;
-  const pick = (stars: number) => {
-    if (picked !== null) return;
+  const show = (stars: number) => {
+    if (stars === shown) return;
+    setLit(Math.min(shown, stars));
     setPicked(stars);
-    if (stars !== rating) afterPaint(() => onRate(stars));
-    setTimeout(onClosed, SHOWN_FOR);
   };
+
+  const finger = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  // set once the rating is given, until the sheet has closed: a tap's click comes after its finger is lifted
+  const closing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (closing.current && clearTimeout(closing.current)), []);
+  const closed = () => {
+    if (closing.current) clearTimeout(closing.current);
+    closing.current = null;
+    finger.current = null;
+    onClosed();
+  };
+  const rate = (stars: number) => {
+    if (closing.current) return;
+    show(stars);
+    if (stars !== rating) afterPaint(() => onRate(stars));
+    closing.current = setTimeout(onClosed, stars === 5 ? KISS_SHOWN_FOR : SHOWN_FOR);
+  };
+
+  const under = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    return Math.max(1, Math.min(5, Math.ceil(((e.clientX - box.left) / box.width) * 5)));
+  };
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (closing.current || finger.current || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    show(under(e));
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const f = finger.current;
+    if (f?.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > TAP) f.moved = true;
+    show(under(e));
+  };
+  const up = (e: PointerEvent<HTMLDivElement>) => {
+    const f = finger.current;
+    if (f?.id !== e.pointerId) return;
+    finger.current = null;
+    const stars = under(e);
+    rate(!f.moved && stars === rating ? 0 : stars);
+  };
+  // iOS took the touch over (a call, its own gesture): nothing is rated
+  const cancel = (e: PointerEvent<HTMLDivElement>) => {
+    if (finger.current?.id !== e.pointerId) return;
+    finger.current = null;
+    show(rating);
+  };
+
+  const now = RATINGS.find((r) => r.stars === shown);
   return (
-    <Sheet opened={opened} onSheetClosed={onClosed} swipeToClose backdrop closeByBackdropClick style={{ height: 'auto' }} className="ck-rate-sheet">
-      <div className="ck-sheet-grabber" aria-hidden="true" />
-      <Toolbar>
-        <div className="left">
-          <b>Rate this recipe</b>
-        </div>
-      </Toolbar>
-      {/* no PageContent: six rows need no scrolling (as UnitSheet) */}
-      <div className="ck-rate-sheet-body">
-        <List dividers className="ck-rate-list">
-          {RATINGS.map((r) => (
-            <ListItem key={r.stars} className={r.stars === shown ? 'ck-rate-on' : ''} link noChevron title={r.name} footer={r.means} onClick={() => pick(r.stars)}>
-              <span slot="media">
-                <Stars rating={r.stars} size={18} />
-              </span>
-              <span slot="after">
-                {r.stars === 5 && <ChefsKiss className="ck-rate-kiss" />}
-                <span className="ck-rate-check">{r.stars === shown && <Check {...inlineIcon} role="img" aria-label="Your rating" />}</span>
-              </span>
-            </ListItem>
-          ))}
-          {was.rated && (
-            <ListItem key="clear" className="ck-rate-clear" link noChevron title="Clear rating" onClick={() => pick(0)}>
-              <span slot="media">
-                <Stars rating={0} size={18} />
-              </span>
-            </ListItem>
-          )}
-        </List>
+    // only the line of words and the grabber swipe the sheet down, so a slide along the stars never drags it
+    <Sheet opened={opened} onSheetClosed={closed} swipeToClose swipeHandler=".ck-star-top" backdrop closeByBackdropClick style={{ height: 'auto' }} className="ck-star-sheet">
+      <div className="ck-star-top">
+        <div className="ck-sheet-grabber" aria-hidden="true" />
+        <p className="ck-star-words" aria-live="polite">
+          <b>{now?.name ?? (picked === 0 ? 'Rating cleared' : 'Slide to rate')}</b>
+          {now && <span>{now.means}</span>}
+        </p>
+      </div>
+      <div
+        className={`ck-star-scale${shown === 5 ? ' ck-star-scale-five' : ''}`}
+        role="group"
+        aria-label="Rate this recipe"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={cancel}
+      >
+        {[1, 2, 3, 4, 5].map((n) => {
+          const on = n <= shown;
+          const pop = on && n > lit;
+          return (
+            <button
+              key={n}
+              type="button"
+              className={`${on ? 'on' : ''}${pop ? ' ck-star-pop' : ''}`}
+              style={pop ? { animationDelay: `${(n - lit - 1) * 45}ms` } : undefined}
+              aria-label={`${n} ${n === 1 ? 'star' : 'stars'}, ${RATINGS[5 - n].name}${n === rating ? '. Your rating: tap to clear it' : ''}`}
+              aria-pressed={n === shown}
+              // the finger's own taps are handled above; this is VoiceOver's and a keyboard's
+              onClick={(e) => e.detail === 0 && rate(n === rating ? 0 : n)}
+            >
+              <Star strokeWidth={0} aria-hidden="true" />
+              {n === 5 && on && <ChefsKiss className="ck-star-kiss" />}
+            </button>
+          );
+        })}
       </div>
     </Sheet>
   );

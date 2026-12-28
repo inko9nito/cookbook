@@ -615,38 +615,61 @@ html.ios .searchbar {
 /* the sheet's grabber, like cook mode's card: it swipes down to close. It sits in the header's top margin (Framework7
    pins the header to the sheet's top), so the title stays 24px from the edge (#55) */
 .sheet-modal.ck-type-sheet .ck-sheet-grabber,
-.sheet-modal.ck-rate-sheet .ck-sheet-grabber {
+.sheet-modal.ck-rate-sheet .ck-sheet-grabber,
+.sheet-modal.ck-star-sheet .ck-sheet-grabber {
   width: 36px; height: 5px; margin: 6px auto 0; border-radius: 9999px; background-color: var(--ck-strong);
 }
 
 .ck-type-tile.ck-type-tile-on { box-shadow: inset 0 0 0 2px var(--ck-accent); background-color: var(--ck-surface); }
 .ck-type-tile.ck-type-tile-on .ck-icon { color: var(--ck-accent-ink); }
 
-/* Rating a recipe (issue #38): a row per rating, its stars, then its name over what it means; ✓ on the one given */
+/* Rating a recipe (issue #38): one line saying what the rating means, over five big stars to slide along or tap (the
+   user's pick; the slide and the pops are approved exceptions). At five the last star turns into the chef's kiss. */
+.ck-star-top { padding: 0 var(--ck-sheet-inset); }
+.ck-star-words {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 8px;
+  margin: 13px 0 6px; font-size: 15px; line-height: 22px; color: var(--ck-fg2);
+}
+.ck-star-words b { font-size: 16px; font-weight: 600; color: var(--ck-fg); }
+.ck-star-scale {
+  display: grid; grid-template-columns: repeat(5, 1fr); touch-action: none; user-select: none; -webkit-user-select: none;
+  margin: 0 var(--ck-sheet-inset); padding-bottom: max(var(--ck-sheet-inset), var(--f7-safe-area-bottom));
+}
+.ck-star-scale button { display: grid; place-items: center; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; -webkit-touch-callout: none; }
+.ck-star-scale button > * { grid-area: 1 / 1; }
+.ck-star-scale button > .lucide { width: 44px; height: 44px; fill: var(--ck-strong); }
+.ck-star-scale button.on > .lucide { fill: var(--ck-fg); }
+.ck-star-scale-five button.on > .lucide { fill: var(--ck-accent); }
+.ck-star-scale-five button:last-child > .lucide { visibility: hidden; }
+.ck-kiss.ck-star-kiss { width: 74px; height: 74px; margin: -14px -4px -8px; }
+.ck-star-pop > .lucide { animation: ck-star-pop 320ms cubic-bezier(0.3, 1.6, 0.6, 1) both; animation-delay: inherit; }
+.ck-star-pop > .ck-star-kiss { animation: ck-star-kiss 400ms cubic-bezier(0.3, 1.7, 0.5, 1) 160ms both; }
+@keyframes ck-star-pop { from { transform: scale(0.6); } }
+@keyframes ck-star-kiss { from { transform: scale(0) rotate(-20deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ck-star-pop > .lucide, .ck-star-pop > .ck-star-kiss { animation: none; }
+}
+
+/* Recipes' Rating filter (issue #38): a row per rating, its stars, its name, how many recipes, ✓ on the ones picked */
 .sheet-modal.ck-rate-sheet .ck-rate-sheet-body { padding-top: var(--f7-toolbar-height); }
 .sheet-modal .list.ck-rate-list {
   margin: 0 var(--ck-sheet-inset); padding-bottom: calc(var(--ck-sheet-inset) + var(--f7-safe-area-bottom) - 10px);
   --f7-list-item-padding-horizontal: 0px;
   --f7-list-item-title-font-weight: 600;
-  --f7-list-item-footer-font-size: 14px;
-  --f7-list-item-footer-text-color: var(--ck-muted);
 }
 .list.ck-rate-list .item-media { align-self: center; }
 .list.ck-rate-list .item-media > span { display: flex; } /* no room for text under the stars, which set them above the name */
-/* Each row reaches 12px past its text on both sides with round corners, with 6px between rows so the pick and a pressed row (soft grey) stay apart, each a whole shape and
-   not a band cut off at the text; the lines between rows still end with the text. Only the rating given is tinted. */
+/* A pressed row is a whole rounded shape (soft grey) reaching 12px past its text, not a band cut off at the text; 6px
+   between rows; the lines between them still end with the text. */
 .list.ck-rate-list li { margin: 0 -12px; --f7-list-item-padding-horizontal: 12px; }
 .list.ck-rate-list .item-link { border-radius: 14px; margin: 6px 0; --f7-list-link-pressed-bg-color: var(--ck-soft); }
 .list.ck-rate-list .item-inner::after { width: auto; right: 12px; }
-.list.ck-rate-list li.ck-rate-on .item-link:not(.active-state) { background-color: var(--ck-accent-tint); transition-duration: 0ms; } /* the pick shows at once (Framework7 fades it in over 300ms) */
-.list.ck-rate-list li:is(.ck-rate-on, :has(.active-state)) { --f7-list-item-footer-text-color: var(--ck-fg2); } /* --ck-muted is too faint on the tint and the grey */
-/* no line along the edge of a tinted or pressed row */
-.list.ck-rate-list li:is(.ck-rate-on, :has(+ .ck-rate-on), :has(.active-state), :has(+ li .active-state)) .item-inner::after { display: none; }
+/* no line along the edge of a pressed row */
+.list.ck-rate-list li:is(:has(.active-state), :has(+ li .active-state)) .item-inner::after { display: none; }
 .list.ck-rate-list .item-after { align-self: center; color: var(--ck-accent-ink); }
 .list.ck-rate-list .item-after > span { display: flex; align-items: center; }
 .ck-rate-check { display: grid; width: 18px; }
 .ck-rate-count { margin-right: 10px; color: var(--ck-fg2); font-variant-numeric: tabular-nums; }
-.ck-kiss.ck-rate-kiss { width: 56px; height: 56px; margin: -10px 10px -10px 0; }
 
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */
 .stepper.ck-stepper { gap: 10px; }

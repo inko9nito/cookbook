@@ -20,7 +20,7 @@ type Props = {
 
 /**
  * Recipes' Rating filter (issue #38): Any first (ticked while nothing is picked; tapping it
- * unticks the rest), then the rating sheet's rows, Not rated last, each with how many recipes it has. Several
+ * unticks the rest), then a row per rating, Not rated last, each with how many recipes it has. Several
  * can be ticked (Favorite and Really good), and the recipes behind change with every tap. Only
  * Done is in the bar (as a smart cookbook's filters: Clear beside it was one button too many); it,
  * swiping down or a tap outside closes it.

@@ -2968,6 +2968,8 @@ async function swipeLeft(ctx, page, locator) {
   // Issue #38: a recipe is rated from its stars, in a sheet that says what each rating means; its tile shows the stars
   const RATE = '.sheet-modal.modal-in.ck-rate-sheet';
   const rateRows = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelectorAll('.ck-stars .on').length} ${l.querySelector('.item-title').firstChild.textContent.trim()}${l.querySelector('.ck-rate-check svg') ? '*' : ''}`));
+  // the rows with a background, which only the rating given has
+  const tinted = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.filter((l) => [l, l.querySelector('.item-link')].some((e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)')).map((l) => l.querySelector('.item-title').firstChild.textContent.trim()));
   const rateTile = () => page.locator(`${CUR} .ck-card`, { hasText: 'Mustard Dill' });
   const RATE_ROWS = ['5 Favorite', '4 Really good', '3 Good', '2 Just OK', '1 Not for me'];
   await step('38a-unrated', async () => {
@@ -2983,7 +2985,8 @@ async function swipeLeft(ctx, page, locator) {
     const rows = await rateRows();
     if (rows.join('|') !== RATE_ROWS.join('|')) throw new Error(`the rating sheet reads ${rows.join(' | ')}`);
     if ((await page.locator(`${RATE} .item-footer`).allTextContents()).filter((t) => t.trim()).length !== 5) throw new Error('a rating doesn’t say what it means');
-    if (await page.locator(`${RATE} .toolbar .right a`).count()) throw new Error('an unrated recipe offers Clear');
+    if (await page.locator(`${RATE} .toolbar a`).count()) throw new Error('the rating sheet has a button in its bar');
+    if ((await tinted()).length) throw new Error(`unrated, ${await tinted()} looks picked`);
   });
   await step('38c-rated', async () => {
     await page.locator(`${RATE} li`, { hasText: 'Really good' }).locator('a').tap(); await page.waitForTimeout(800);
@@ -2996,10 +2999,22 @@ async function swipeLeft(ctx, page, locator) {
   await step('38d-rate-sheet-rated', async () => {
     await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
     const rows = await rateRows();
-    if (rows.join('|') !== RATE_ROWS.map((r) => (r === '4 Really good' ? `${r}*` : r)).join('|')) throw new Error(`rated 4, the sheet reads ${rows.join(' | ')}`);
+    if (rows.join('|') !== [...RATE_ROWS.map((r) => (r === '4 Really good' ? `${r}*` : r)), '0 Clear rating'].join('|')) throw new Error(`rated 4, the sheet reads ${rows.join(' | ')}`);
+    if ((await tinted()).join() !== 'Really good') throw new Error(`rated 4, the tinted rows are ${(await tinted()).join(', ') || 'none'}`);
+  });
+  // a pressed row is a whole rounded shape, reaching past the text (it was a grey band cut off at the text)
+  await step('38d2-rate-row-pressed', async () => {
+    const row = page.locator(`${RATE} li`, { hasText: 'Just OK' }).locator('a');
+    const box = await row.boundingBox(), stars = await row.locator('.ck-stars').boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 150, y: box.y + 20 }] }); await page.waitForTimeout(300);
+    const look = await row.evaluate((a) => [a.classList.contains('active-state'), parseFloat(getComputedStyle(a).borderTopLeftRadius)]);
+    await page.screenshot({ path: path.join(OUT, '38d2-pressed.png') });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await cdp.detach(); await page.waitForTimeout(300);
+    if (!look[0] || look[1] < 10 || stars.x - box.x < 10) throw new Error(`a pressed row: ${look}, its stars ${stars.x - box.x}px in`);
   });
   await step('38e-rating-cleared', async () => {
-    await page.locator(`${RATE} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(800);
+    await page.locator(`${RATE} li`, { hasText: 'Clear rating' }).locator('a').tap(); await page.waitForTimeout(800);
     if (await page.locator(RATE).count()) throw new Error('Clear leaves the sheet open');
     if ((await page.locator(`${CUR} .ck-rate-button b`).textContent()) !== 'Rate') throw new Error('Clear leaves a rating');
   });
@@ -3019,17 +3034,20 @@ async function swipeLeft(ctx, page, locator) {
   // Issue #38: Recipes filtered by rating, several at once, counted among what the other filters show
   const RATE_FILTER = '.sheet-modal.modal-in.ck-rate-filter';
   const pickRating = async (name) => { await page.locator(`${RATE_FILTER} li`, { hasText: name }).locator('a').tap(); await page.waitForTimeout(400); };
+  const ticked = async () => (await page.locator(`${RATE_FILTER} li`).evaluateAll((ls) => ls.filter((l) => l.querySelector('.ck-rate-check svg')).map((l) => l.querySelector('.item-title').textContent.trim()))).join();
   const cardStars = () => page.locator(`${CUR} .ck-card-grid .ck-card`).evaluateAll((cs) => cs.map((c) => c.querySelectorAll('.ck-stars .on').length).sort().join(''));
   await step('38g-rating-filter', async () => {
     const all = await cardStars();
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
     const rows = await page.locator(`${RATE_FILTER} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelector('.item-title').textContent.trim()} ${l.querySelector('.ck-rate-count').textContent}`));
     const count = (n) => [...all].filter((x) => x === String(n)).length;
-    const want = ['Favorite', 'Really good', 'Good', 'Just OK', 'Not for me', 'Not rated'].map((name, i) => `${name} ${count(5 - i)}`);
+    const want = [`Any ${all.length}`, ...['Favorite', 'Really good', 'Good', 'Just OK', 'Not for me', 'Not rated'].map((name, i) => `${name} ${count(5 - i)}`)];
     if (rows.join('|') !== want.join('|')) throw new Error(`the rating filter reads ${rows.join(', ')}, expected ${want.join(', ')}`);
-    if (await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).count()) throw new Error('Clear shows with no rating picked');
+    if ((await ticked()) !== 'Any') throw new Error(`with no rating picked, the ticked rows are ${await ticked()}`);
+    if ((await page.locator(`${RATE_FILTER} .toolbar a`).allTextContents()).join('|') !== 'Done') throw new Error('the bar has more than Done');
     await pickRating('Favorite');
     if (!(await page.locator(RATE_FILTER).count())) throw new Error('picking a rating closes the sheet: several can be picked');
+    if ((await ticked()) !== 'Favorite') throw new Error(`Favorite picked, the ticked rows are ${await ticked()}`);
     if (!/^5+$/.test(await cardStars())) throw new Error(`Favorite shows recipes with ${await cardStars()} stars`);
   });
   await step('38h-rating-filter-several', async () => {
@@ -3040,16 +3058,16 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('38i-rating-filter-none-found', async () => {
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(400);
+    await pickRating('Any');
     await pickRating('Not for me');
     await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
     if ((await cardStars()) !== '' || !(await page.locator(`${CUR} .ck-not-found`).count())) throw new Error('a rating no recipe has doesn’t say No recipes found');
   });
   await step('38j-rating-filter-cleared', async () => {
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(400);
+    await pickRating('Any');
     await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
-    if ((await filterButtons())[2] !== 'Rating' || (await cardStars()).length < 6) throw new Error('Clear doesn’t bring every recipe back');
+    if ((await filterButtons())[2] !== 'Rating' || (await cardStars()).length < 6) throw new Error('Any doesn’t bring every recipe back');
   });
 
   // Issue #58: Settings → Duplicates (?dupes adds a second Tahini Sauce, by name, and a second Corn pudding, by its ingredients)

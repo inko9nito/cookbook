@@ -17,12 +17,20 @@ type Props = {
 };
 
 /**
- * Recipes' Rating filter (issue #38): the rating sheet's rows, Not rated last, each with how many recipes it has. Several
- * can be ticked (Favorite and Really good), and the recipes behind change with every tap; Clear unticks them, and Done,
+ * Recipes' Rating filter (issue #38): Any first (ticked while nothing is picked; tapping it
+ * unticks the rest), then the rating sheet's rows, Not rated last, each with how many recipes it has. Several
+ * can be ticked (Favorite and Really good), and the recipes behind change with every tap. Only
+ * Done is in the bar (as a smart cookbook's filters: Clear beside it was one button too many); it,
  * swiping down or a tap outside closes it.
  */
 export default function RatingFilterSheet({ opened, picked, counts, onPick, onClosed }: Props) {
   const toggle = (n: number) => onPick(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]);
+  const after = (count: number, on: boolean) => (
+    <span slot="after">
+      <span className="ck-rate-count">{count}</span>
+      <span className="ck-rate-check">{on && <Check {...inlineIcon} role="img" aria-label="Picked" />}</span>
+    </span>
+  );
   return (
     <Sheet opened={opened} onSheetClosed={onClosed} swipeToClose backdrop closeByBackdropClick style={{ height: 'auto' }} className="ck-rate-sheet ck-rate-filter">
       <div className="ck-sheet-grabber" aria-hidden="true" />
@@ -31,21 +39,20 @@ export default function RatingFilterSheet({ opened, picked, counts, onPick, onCl
           <b>Rating</b>
         </div>
         <div className="right">
-          {picked.length > 0 && <Link onClick={() => onPick([])}>Clear</Link>}
           <Link sheetClose>Done</Link>
         </div>
       </Toolbar>
       <div className="ck-rate-sheet-body">
         <List dividers className="ck-rate-list">
+          <ListItem link noChevron title="Any" onClick={() => onPick([])}>
+            {after([...counts.values()].reduce((sum, n) => sum + n, 0), !picked.length)}
+          </ListItem>
           {ROWS.map((r) => (
             <ListItem key={r.stars} link noChevron title={r.name} onClick={() => toggle(r.stars)}>
               <span slot="media">
                 <Stars rating={r.stars} size={18} />
               </span>
-              <span slot="after">
-                <span className="ck-rate-count">{counts.get(r.stars) ?? 0}</span>
-                <span className="ck-rate-check">{picked.includes(r.stars) && <Check {...inlineIcon} role="img" aria-label="Picked" />}</span>
-              </span>
+              {after(counts.get(r.stars) ?? 0, picked.includes(r.stars))}
             </ListItem>
           ))}
         </List>

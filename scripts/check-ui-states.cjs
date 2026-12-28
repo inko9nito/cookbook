@@ -2314,6 +2314,9 @@ async function swipeLeft(ctx, page, locator) {
     const sections = await page.evaluate((CUR) => [...document.querySelectorAll(`${CUR} .ck-shelf-title`)].map((e) => e.childNodes[0].textContent.trim()), CUR);
     const meatRow = await page.locator(`${CUR} .ck-shelf`, { hasText: 'Meat' }).locator('.ck-shelf-row .ck-card').count();
     if (meatRow !== 3) throw new Error(`the Meat shelf shows ${meatRow} recipes`);
+    // a shelf only scrolls sideways: the small chef hanging out of it (#38) made it scroll up and down too
+    const tall = await page.locator(`${CUR} .ck-shelf-row`).evaluateAll((rs) => rs.map((r) => r.scrollHeight - r.clientHeight).filter((n) => n > 0));
+    if (tall.length) throw new Error(`a shelf scrolls up and down by ${tall}px`);
     // Uncategorized is the last shelf, like the sections
     if (sections.join(',') !== 'Meat,Other,Uncategorized') throw new Error(`the shelves are ${JSON.stringify(sections)}`);
     const unc = await page.locator(`${CUR} .ck-shelf`, { hasText: 'Uncategorized' }).locator('.ck-card-title').allTextContents();
@@ -3088,7 +3091,7 @@ async function swipeLeft(ctx, page, locator) {
     if (await four.locator('.ck-card-kiss').count()) throw new Error('a four-star tile has the chef’s kiss');
     // the others' chef is a small one, right after the stars; the row stays as low as the stars alone
     const beside = await four.evaluate((c) => { const [k, s, row] = ['.ck-chef-small', '.ck-stars', '.ck-card-rating'].map((x) => c.querySelector(x)?.getBoundingClientRect()); return k && [k.left - s.right, row.height].map(Math.round); });
-    if (beside?.join() !== '8,12') throw new Error(`the small chef's gap to the stars and its row's height: ${beside}`);
+    if (beside?.join() !== '8,10') throw new Error(`the small chef's gap to the stars and its row's height: ${beside}`);
     if (await rateTile().locator('.ck-chef-small').count()) throw new Error('a five-star tile has a small chef as well as the kiss');
   });
 

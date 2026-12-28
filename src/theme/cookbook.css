@@ -787,7 +787,7 @@ html.ios .subnavbar.ck-search-bar .searchbar { flex: none; width: auto; margin: 
 .ck-chef-small .ck-chef-laugh { stroke-width: 2.6; }
 .ck-chef-small .ck-chef-heart { stroke: none; }
 /* beside a tile's stars; taller than them, but the row stays the stars' height */
-.ck-card-rating { display: flex; align-items: center; gap: 8px; height: 12px; }
+.ck-card-rating { display: flex; align-items: center; gap: 8px; height: 10px; }
 .ck-card-body { display: grid; gap: 2px; align-content: start; padding: 8px 2px 0; }
 .ck-card-title {
   font-size: 14px; font-weight: 600; line-height: 1.3;
@@ -1819,7 +1819,9 @@ html.ios .toolbar.ck-cook-recipes .toolbar-inner::-webkit-scrollbar { display: n
 .link.ck-shelf-all { font-family: var(--ck-font-display); font-size: 15px; font-weight: 500; color: var(--ck-accent-ink); flex: none; padding: 10px 0; margin: -10px 0; }
 .ck-shelf-row {
   display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  margin: 0 -16px; padding: 0 16px;
+  /* room under the tiles for the small chef (#38), taken back by the margin: hanging out of the row, he made it scroll
+     up and down as well, and it swallowed the start of a page scroll */
+  margin: 0 -16px -12px; padding: 0 16px 12px;
 }
 .ck-shelf-row::-webkit-scrollbar { display: none; }
 .ck-shelf-row > .ck-card { flex: none; width: 132px; }

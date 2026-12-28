@@ -3010,6 +3010,8 @@ async function swipeLeft(ctx, page, locator) {
     const top = (await page.locator(RATE).boundingBox()).y;
     await touch('touchStart', await starAt(1)); await page.waitForTimeout(100);
     const seen = [await scale()];
+    const fills = new Set(), lit = () => page.locator(`${RATE} .ck-star-scale button.on svg`).evaluateAll((s) => s.map((x) => getComputedStyle(x).fill));
+    for (const f of await lit()) fills.add(f);
     const faces = new Set([await face(`${RATE} .ck-star-chef`)]);
     // the chef is a sticker over the sheet's top edge, on the right, clear of the words and the stars
     const [sheet, words, chef] = await Promise.all(['.sheet-modal-inner', '.ck-star-words', '.ck-star-chef'].map((s) => page.locator(`${RATE} ${s}`).boundingBox()));
@@ -3018,6 +3020,7 @@ async function swipeLeft(ctx, page, locator) {
       const at = await starAt(n);
       await touch('touchMove', { x: at.x, y: at.y + n * 4 }); await page.waitForTimeout(n === 5 ? 700 : 120);
       seen.push(await scale());
+      for (const f of await lit()) fills.add(f);
       if (n) faces.add(await face(`${RATE} .ck-star-chef`));
       else if (await page.locator(`${RATE} .ck-chef`).count()) throw new Error('back at no rating, the chef stays');
       if (n === 5) {
@@ -3026,6 +3029,8 @@ async function swipeLeft(ctx, page, locator) {
       }
     }
     const want = ['1 Not for me | I won’t make it again', '2 Just OK | I probably won’t make it again', '3 Good | Worth another try, with changes', '4 Really good | I’d gladly make it again', '0 Not rated', '5 Favorite | One of my very best', '4 Really good | I’d gladly make it again'];
+    // orange however many there are (the user's call)
+    if (fills.size !== 1 || !fills.has('rgb(228, 87, 46)')) throw new Error(`the stars picked are ${[...fills].join(' and ')}`);
     if (seen.join('; ') !== want.join('; ')) throw new Error(`sliding reads ${seen.join('; ')}`);
     if (faces.size !== 5) throw new Error(`five ratings show ${faces.size} different faces`);
     if ((await pageRating()) !== '0 How was it?') throw new Error('sliding saves before the finger lifts');
@@ -3035,6 +3040,8 @@ async function swipeLeft(ctx, page, locator) {
   await step('38c-rated', async () => {
     await rateClosed();
     if ((await pageRating()) !== '4 Really good') throw new Error(`4 stars reads ${await pageRating()}`);
+    const given = await page.locator(`${CUR} .ck-rate-button .on`).first().evaluate((s) => getComputedStyle(s).fill);
+    if (given !== 'rgb(228, 87, 46)') throw new Error(`4 stars are ${given}, not Tomato`);
     // the chef is the sticker on the photo, never in the row too (the user: don't repeat the hat twice)
     if (await page.locator(`${CUR} .ck-stats .ck-chef`).count()) throw new Error('the row has a chef as well as the photo');
     if (!(await page.locator(`${CUR} .ck-recipe-chef:not(.ck-chef-kiss)`).count())) throw new Error('4 stars put no chef on the recipe page');

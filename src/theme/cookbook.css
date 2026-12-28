@@ -649,12 +649,11 @@ html.ios .searchbar {
 .ck-star-scale { display: grid; grid-template-columns: 50px repeat(5, 1fr); margin-right: calc((233px - 100%) / 9); /* the last star's own edge (not its column's) on the sheet's 24px, at any width: 50px, and five stars drawn 36.7px wide */ touch-action: none; user-select: none; -webkit-user-select: none; }
 .ck-star-scale button { display: grid; place-items: center; height: 52px; padding: 0; border: 0; border-radius: 14px; background: none; -webkit-touch-callout: none; }
 .ck-star-scale button > .lucide { width: min(44px, 100%); height: 44px; fill: var(--ck-strong); }
-.ck-star-scale button.on > .lucide { fill: var(--ck-fg); }
+.ck-star-scale button.on > .lucide { fill: var(--ck-accent); }
 /* no rating, left of the stars: an outline, smaller and set apart, so it never reads as a sixth star; dark once picked */
 .ck-star-scale button.ck-star-none { justify-items: start; color: var(--ck-muted); }
 .ck-star-scale button.ck-star-none.ck-star-none-on { color: var(--ck-fg); }
 .ck-star-scale button.ck-star-none > .lucide { width: 32px; height: 32px; fill: none; }
-.ck-star-scale-five button.on > .lucide { fill: var(--ck-accent); }
 /* he takes his own taps, and does nothing with them: let through, they'd land on the backdrop and close the sheet */
 .ck-chef.ck-star-chef { pointer-events: auto; }
 /* a tap on a later star lights them one after the other: each stays a full, empty star until its turn */
@@ -927,9 +926,7 @@ swiper-container.ck-hero-swiper {
 }
 .ck-stars { display: inline-flex; gap: 2px; }
 .ck-stars svg { fill: var(--ck-strong); }
-.ck-stars svg.on { fill: var(--ck-fg); }
-/* five stars stand out from the rest, in Tomato wherever they show (#38) */
-.ck-stars.ck-stars-five svg.on { fill: var(--ck-accent); }
+.ck-stars svg.on { fill: var(--ck-accent); } /* Tomato however many (the user's call); five is set apart by the chef's kiss */
 .ck-actions4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .ck-action { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ck-fg2); }
 .ck-action-icon { width: 44px; height: 44px; border-radius: 9999px; display: grid; place-items: center; background-color: var(--ck-soft); color: var(--ck-fg); }

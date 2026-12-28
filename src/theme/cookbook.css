@@ -675,6 +675,7 @@ html.ios .searchbar {
 .ck-type-tile.ck-rating-any { grid-column: 1 / -1; min-height: 46px; padding: 0; }
 .ck-rating-tiles .ck-type-tile:not(.ck-rating-any) { min-height: 98px; }
 .ck-rating-tiles .ck-chef-small { width: 38px; height: 38px; }
+.ck-rating-tiles .ck-type-tile-count { margin-top: 4px; } /* 8px under the stars, so the two don't read as one (the user's call) */
 
 /* ── Stepper (Pinterest): two soft round buttons with the number between ── */
 .stepper.ck-stepper { gap: 10px; }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Sheet } from 'framework7-react';
 import { Star } from 'lucide-react';
 import { RATINGS } from '../lib/ratings';
-import ChefsKiss from './ui/ChefsKiss';
+import { ChefSticker } from './ui/Chef';
 import { afterPaint } from './ui/afterPaint';
 
 /** How long the new rating shows before the sheet closes, so you see it land; five stars, and the chef's kiss, longer. */
@@ -22,8 +22,8 @@ type Props = {
 /**
  * Issue #38: rating a recipe on a scale of five big stars, in a small bottom sheet. Slide along them or tap one: the
  * line above (over the finger, not under it) says what the rating means as it changes, and lifting the finger saves it
- * and closes the sheet, so there's no Done. Tapping the star it already has clears it. At five the last star turns into
- * the chef's kiss. The user picked this over a list of the ratings, and had the title, Done, Clear rating and the grey
+ * and closes the sheet, so there's no Done. Tapping the star it already has clears it. The chef after
+ * the stars (always on their right, as everywhere) changes his face with them, blowing a kiss at five. The user picked this over a list of the ratings, and had the title, Done, Clear rating and the grey
  * bar behind the stars taken out: "too tall and too busy".
  *
  * The slide is our own (approved by the user; Framework7 has no rating): pointer events that only pick a number.
@@ -106,34 +106,37 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
           {now && <span>{now.means}</span>}
         </p>
       </div>
-      <div
-        className={`ck-star-scale${shown === 5 ? ' ck-star-scale-five' : ''}`}
-        role="group"
-        aria-label="Rate this recipe"
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={cancel}
-      >
-        {[1, 2, 3, 4, 5].map((n) => {
-          const on = n <= shown;
-          const pop = on && n > lit;
-          return (
-            <button
-              key={n}
-              type="button"
-              className={`${on ? 'on' : ''}${pop ? ' ck-star-pop' : ''}`}
-              style={pop ? { animationDelay: `${(n - lit - 1) * 45}ms` } : undefined}
-              aria-label={`${n} ${n === 1 ? 'star' : 'stars'}, ${RATINGS[5 - n].name}${n === rating ? '. Your rating: tap to clear it' : ''}`}
-              aria-pressed={n === shown}
-              // the finger's own taps are handled above; this is VoiceOver's and a keyboard's
-              onClick={(e) => e.detail === 0 && rate(n === rating ? 0 : n)}
-            >
-              <Star strokeWidth={0} aria-hidden="true" />
-              {n === 5 && on && <ChefsKiss className="ck-star-kiss" />}
-            </button>
-          );
-        })}
+      <div className="ck-star-row">
+        <div
+          className={`ck-star-scale${shown === 5 ? ' ck-star-scale-five' : ''}`}
+          role="group"
+          aria-label="Rate this recipe"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={cancel}
+        >
+          {[1, 2, 3, 4, 5].map((n) => {
+            const on = n <= shown;
+            const pop = on && n > lit;
+            return (
+              <button
+                key={n}
+                type="button"
+                className={`${on ? 'on' : ''}${pop ? ' ck-star-pop' : ''}`}
+                style={pop ? { animationDelay: `${(n - lit - 1) * 45}ms` } : undefined}
+                aria-label={`${n} ${n === 1 ? 'star' : 'stars'}, ${RATINGS[5 - n].name}${n === rating ? '. Your rating: tap to clear it' : ''}`}
+                aria-pressed={n === shown}
+                // the finger's own taps are handled above; this is VoiceOver's and a keyboard's
+                onClick={(e) => e.detail === 0 && rate(n === rating ? 0 : n)}
+              >
+                <Star strokeWidth={0} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+        {/* made anew at five, so the kiss pops in */}
+        <ChefSticker key={shown === 5 ? 'kiss' : 'chef'} rating={shown} className={`ck-star-chef${shown === 5 && lit < 5 ? ' ck-star-chef-pop' : ''}`} />
       </div>
     </Sheet>
   );

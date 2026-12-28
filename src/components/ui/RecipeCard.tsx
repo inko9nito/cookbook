@@ -4,11 +4,11 @@ import { ChefHat, Link2, Play } from 'lucide-react';
 import { coverPhoto, isBookmark, isVideoLink, type Recipe } from '../../lib/recipe';
 import { photoStyle } from './photo';
 import Stars from './Stars';
-import ChefsKiss from './ChefsKiss';
+import { ChefSticker, LittleChef } from './Chef';
 
 /**
  * Recipe card (Prepear's grid): white card, photo on top, title (two lines max), the total time when it's set, and
- * stars once rated. No source (#14 feedback: not needed on a card; the recipe page shows it).
+ * stars once rated, with their small chef (#38). No source (#14 feedback: not needed on a card; the recipe page shows it).
  * Shown two to a row on the Recipes screen. No shadow: the white card on the grey page is enough.
  */
 type Props = {
@@ -53,11 +53,17 @@ function RecipeCard({ recipe, cookbookId, onHold }: Props) {
         </span>
       )}
       {/* issue #38: five stars earn the chef's kiss, on the photo's corner */}
-      {recipe.rating === 5 && <ChefsKiss className="ck-card-kiss" />}
+      {recipe.rating === 5 && <ChefSticker onTile rating={5} className="ck-card-kiss" />}
       <span className="ck-card-body">
         <span className="ck-card-title">{recipe.title}</span>
         {recipe.minutes > 0 && <span className="ck-card-meta">{formatMinutes(recipe.minutes)}</span>}
-        {recipe.rating > 0 && <Stars rating={recipe.rating} size={10} />}
+        {/* the other ratings' chef is a small one after the stars, so the kiss is the only sticker in the list */}
+        {recipe.rating > 0 && (
+          <span className="ck-card-rating">
+            <Stars rating={recipe.rating} size={10} />
+            {recipe.rating < 5 && <LittleChef rating={recipe.rating} />}
+          </span>
+        )}
       </span>
     </Link>
   );

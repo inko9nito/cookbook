@@ -2981,6 +2981,7 @@ async function swipeLeft(ctx, page, locator) {
     const box = await button.boundingBox();
     if (box.height < 44 || box.width < 44) throw new Error(`the rating is ${box.width.toFixed(0)} × ${box.height.toFixed(0)}px to tap`);
   });
+  const face = async (where) => (await page.locator(where).innerHTML()).split('ck-chef-band')[1]; // the chef's expression
   // short (the user: "too tall and too busy"): the words and the stars, no title and no buttons but the stars
   await step('38b-rate-sheet', async () => {
     await openRate();
@@ -2999,17 +3000,22 @@ async function swipeLeft(ctx, page, locator) {
     const top = (await page.locator(RATE).boundingBox()).y;
     await touch('touchStart', await starAt(1)); await page.waitForTimeout(100);
     const seen = [await scale()];
+    const faces = new Set([await face(`${RATE} .ck-star-chef`)]);
+    const [stars, chef] = await Promise.all(['.ck-star-scale', '.ck-star-chef'].map((s) => page.locator(`${RATE} ${s}`).boundingBox()));
+    if (chef.x < stars.x + stars.width) throw new Error('the chef isn’t on the right of the stars');
     for (const n of [2, 3, 4, 5, 4]) {
       const at = await starAt(n);
       await touch('touchMove', { x: at.x, y: at.y + n * 4 }); await page.waitForTimeout(n === 5 ? 700 : 120);
       seen.push(await scale());
+      faces.add(await face(`${RATE} .ck-star-chef`));
       if (n === 5) {
-        if (!(await page.locator(`${RATE} .ck-star-kiss`).count())) throw new Error('five stars bring no chef’s kiss');
+        if (!(await page.locator(`${RATE} .ck-star-chef.ck-chef-kiss`).count())) throw new Error('five stars bring no chef’s kiss');
         await page.screenshot({ path: path.join(OUT, '38b2-five.png') });
       }
     }
     const want = ['1 Not for me | I won’t make it again', '2 Just OK | I probably won’t make it again', '3 Good | Worth another try, with changes', '4 Really good | I’d gladly make it again', '5 Favorite | One of my very best', '4 Really good | I’d gladly make it again'];
     if (seen.join('; ') !== want.join('; ')) throw new Error(`sliding reads ${seen.join('; ')}`);
+    if (faces.size !== 5) throw new Error(`five ratings show ${faces.size} different faces`);
     if ((await pageRating()) !== 'Rate') throw new Error('sliding saves before the finger lifts');
     if (Math.abs((await page.locator(RATE).boundingBox()).y - top) > 1) throw new Error('sliding along the stars drags the sheet');
     await touch('touchEnd'); await cdp.detach(); await page.waitForTimeout(200);
@@ -3018,6 +3024,7 @@ async function swipeLeft(ctx, page, locator) {
     await rateClosed();
     if ((await pageRating()) !== '4.0') throw new Error('sliding to 4 stars doesn’t show 4.0');
     if ((await page.locator(`${CUR} .ck-rate-button .ck-stars .on`).count()) !== 4) throw new Error('4 stars doesn’t fill 4');
+    if (!(await page.locator(`${CUR} .ck-recipe-chef:not(.ck-chef-kiss)`).count())) throw new Error('4 stars put no chef on the recipe page');
     const [number, title] = await page.evaluate((cur) => ['.ck-rate-button b', '.ck-recipe-title'].map((s) => getComputedStyle(document.querySelector(`${cur} ${s}`)).color), CUR);
     if (number !== title) throw new Error(`a rating is ${number}, not the text colour (only Rate is Tomato)`);
   });
@@ -3062,6 +3069,7 @@ async function swipeLeft(ctx, page, locator) {
     if ((await scale()) !== '0 Rating cleared') throw new Error(`cleared, the sheet reads ${await scale()}`);
     await rateClosed();
     if ((await pageRating()) !== 'Rate') throw new Error('tapping the star it has leaves a rating');
+    if (await page.locator(`${CUR} .ck-recipe-chef`).count()) throw new Error('an unrated recipe’s page has a chef');
   });
   // as VoiceOver (or a keyboard) does it: a click without a finger
   await step('38f-rated-tile', async () => {
@@ -3069,33 +3077,35 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${RATE} .ck-star-scale button`).nth(4).evaluate((b) => b.click());
     await rateClosed();
     if ((await pageRating()) !== '5.0') throw new Error('a click without a finger doesn’t rate');
-    if (!(await page.locator(`${CUR} .ck-recipe-kiss`).count())) throw new Error('five stars put no chef’s kiss on the recipe page');
+    if (!(await page.locator(`${CUR} .ck-recipe-chef.ck-chef-kiss`).count())) throw new Error('five stars put no chef’s kiss on the recipe page');
     await page.screenshot({ path: path.join(OUT, '38f-chefs-kiss.png') });
     await page.locator(`${CUR} > .navbar .back`).tap(); await page.waitForTimeout(1000);
     if ((await rateTile().locator('.ck-stars .on').count()) !== 5) throw new Error('the tile doesn’t show the 5 stars');
     // the sticker sits on the bottom right corner of the photo, and only on five stars
     const at = await rateTile().evaluate((c) => { const k = c.querySelector('.ck-card-kiss')?.getBoundingClientRect(), f = c.querySelector('.ck-card-photo').getBoundingClientRect(); return k && [k.right - f.right, k.bottom - f.bottom, k.width / f.width].map((n) => Math.round(n * 100) / 100); });
     if (!at || Math.abs(at[0] - 4) > 2 || Math.abs(at[1] - 2) > 3 || at[2] < 0.25) throw new Error(`the chef’s kiss is at ${JSON.stringify(at)} from the photo’s corner`);
-    if (await page.locator(`${CUR} .ck-card`, { hasText: 'Meatballs' }).locator('.ck-card-kiss').count()) throw new Error('a four-star tile has the chef’s kiss');
+    const four = page.locator(`${CUR} .ck-card`, { hasText: 'Meatballs' });
+    if (await four.locator('.ck-card-kiss').count()) throw new Error('a four-star tile has the chef’s kiss');
+    // the others' chef is a small one, right after the stars; the row stays as low as the stars alone
+    const beside = await four.evaluate((c) => { const [k, s, row] = ['.ck-chef-small', '.ck-stars', '.ck-card-rating'].map((x) => c.querySelector(x)?.getBoundingClientRect()); return k && [k.left - s.right, row.height].map(Math.round); });
+    if (beside?.join() !== '8,12') throw new Error(`the small chef's gap to the stars and its row's height: ${beside}`);
+    if (await rateTile().locator('.ck-chef-small').count()) throw new Error('a five-star tile has a small chef as well as the kiss');
   });
 
-  // Issue #38: Recipes filtered by rating, several at once, counted among what the other filters show
-  const RATE_FILTER = '.sheet-modal.modal-in.ck-rate-filter';
-  const pickRating = async (name) => { await page.locator(`${RATE_FILTER} li`, { hasText: name }).locator('a').tap(); await page.waitForTimeout(400); };
-  const ticked = async () => (await page.locator(`${RATE_FILTER} li`).evaluateAll((ls) => ls.filter((l) => l.querySelector('.ck-rate-check svg')).map((l) => l.querySelector('.item-title').textContent.trim()))).join();
+  // Issue #38: Recipes filtered by rating, several at once, from tiles like the Type filter's
+  const RATE_FILTER = '.sheet-modal.modal-in.ck-rating-sheet';
+  const pickRating = async (name) => { await page.locator(`${RATE_FILTER} .ck-type-tile[aria-label="${name}"]`).tap(); await page.waitForTimeout(400); };
+  const ticked = async () => (await page.locator(`${RATE_FILTER} .ck-type-tile-on`).evaluateAll((ts) => ts.filter((t) => t.getAttribute('aria-pressed') === 'true').map((t) => t.textContent.trim()))).join();
   const cardStars = () => page.locator(`${CUR} .ck-card-grid .ck-card`).evaluateAll((cs) => cs.map((c) => c.querySelectorAll('.ck-stars .on').length).sort().join(''));
   await step('38g-rating-filter', async () => {
-    const all = await cardStars();
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    const rows = await page.locator(`${RATE_FILTER} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelector('.item-title').textContent.trim()} ${l.querySelector('.ck-rate-count').textContent}`));
-    const count = (n) => [...all].filter((x) => x === String(n)).length;
-    const want = [`Any ${all.length}`, ...['Favorite', 'Really good', 'Good', 'Just OK', 'Not for me', 'Not rated'].map((name, i) => `${name} ${count(5 - i)}`)];
-    if (rows.join('|') !== want.join('|')) throw new Error(`the rating filter reads ${rows.join(', ')}, expected ${want.join(', ')}`);
-    if ((await ticked()) !== 'Any') throw new Error(`with no rating picked, the ticked rows are ${await ticked()}`);
+    const tiles = await page.locator(`${RATE_FILTER} .ck-type-tile`).evaluateAll((ts) => ts.map((t) => `${t.textContent.trim()} ${t.querySelectorAll('.ck-stars .on').length}${t.querySelector('.ck-chef-small') ? ' chef' : ''}`));
+    if (tiles.join('|') !== 'Any rating 0|Favorite 5 chef|Really good 4 chef|Good 3 chef|Just OK 2 chef|Not for me 1 chef|Not rated 0') throw new Error(`the rating filter reads ${tiles.join(', ')}`);
+    if ((await ticked()) !== 'Any rating') throw new Error(`with no rating picked, the picked tiles are ${await ticked()}`);
     if ((await page.locator(`${RATE_FILTER} .toolbar a`).allTextContents()).join('|') !== 'Done') throw new Error('the bar has more than Done');
     await pickRating('Favorite');
     if (!(await page.locator(RATE_FILTER).count())) throw new Error('picking a rating closes the sheet: several can be picked');
-    if ((await ticked()) !== 'Favorite') throw new Error(`Favorite picked, the ticked rows are ${await ticked()}`);
+    if ((await ticked()) !== 'Favorite') throw new Error(`Favorite picked, the picked tiles are ${await ticked()}`);
     if (!/^5+$/.test(await cardStars())) throw new Error(`Favorite shows recipes with ${await cardStars()} stars`);
   });
   await step('38h-rating-filter-several', async () => {
@@ -3106,14 +3116,14 @@ async function swipeLeft(ctx, page, locator) {
   });
   await step('38i-rating-filter-none-found', async () => {
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    await pickRating('Any');
+    await pickRating('Any rating');
     await pickRating('Not for me');
     await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
     if ((await cardStars()) !== '' || !(await page.locator(`${CUR} .ck-not-found`).count())) throw new Error('a rating no recipe has doesn’t say No recipes found');
   });
   await step('38j-rating-filter-cleared', async () => {
     await page.locator(`${CUR} .ck-filter-button`).nth(2).tap(); await page.waitForTimeout(700);
-    await pickRating('Any');
+    await pickRating('Any rating');
     await page.locator(`${RATE_FILTER} .toolbar a`, { hasText: 'Done' }).tap(); await page.waitForTimeout(700);
     if ((await filterButtons())[2] !== 'Rating' || (await cardStars()).length < 6) throw new Error('Any doesn’t bring every recipe back');
   });
@@ -3279,6 +3289,13 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${FPAGE} .navbar .right .ck-nav-primary`).tap(); await page.waitForTimeout(900);
     if (!(await filterRows()).includes('Total time:45 min or less')) throw new Error(`the row reads ${(await filterRows()).join(', ')}`);
     if ((await filtersCount()) !== '3 recipes now' || (await page.locator(`${FPAGE} .ck-smart-tile`).count()) !== 3) throw new Error(`at most 45 minutes, the count reads "${await filtersCount()}"`);
+  });
+  // #38: a rating's chef after its words, always on the right
+  await step('69b2b-smart-rating-page', async () => {
+    await openFilter('Rating');
+    const rows = await page.locator(`${FPAGE} .ck-choices li`).evaluateAll((ls) => ls.map((l) => { const c = l.querySelector('.ck-chef-small'); return `${l.querySelector('.item-title').textContent.trim()}${c ? ' chef' : ''}`; }));
+    if (rows.join('|') !== 'Any|2+ stars chef|3+ stars chef|4+ stars chef|5 stars chef') throw new Error(`Rating offers ${rows.join(', ')}`);
+    await page.locator(`${FPAGE} .navbar .right .ck-nav-primary`).tap(); await page.waitForTimeout(900);
   });
   // two filters set: All filters (the default) or Any filter; the Type page's Is / Is not
   await step('69b3-smart-any-and-not', async () => {

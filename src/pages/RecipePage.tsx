@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import Menu from '../components/ui/Menu';
 import Stars from '../components/ui/Stars';
-import ChefsKiss from '../components/ui/ChefsKiss';
+import { ChefSticker } from '../components/ui/Chef';
 import RateSheet from '../components/RateSheet';
 import ScaleSheet from '../components/ScaleSheet';
 import RecipePhotos from '../components/RecipePhotos';
@@ -253,8 +253,8 @@ export default function RecipePage({ f7route, f7router }: Props) {
       <RecipePhotos photos={recipe.photos} title={recipe.title} />
 
       <div className="ck-panel">
-        {/* issue #38: five stars earn the chef's kiss, stuck over the photo's bottom edge */}
-        {recipe.rating === 5 && <ChefsKiss className="ck-recipe-kiss" />}
+        {/* issue #38: the rating's chef, a sticker over the photo's bottom edge */}
+        {recipe.rating > 0 && <ChefSticker rating={recipe.rating} className="ck-recipe-chef" />}
         <div className="ck-panel-head">
           <h1 className="ck-recipe-title">{recipe.title}</h1>
         </div>

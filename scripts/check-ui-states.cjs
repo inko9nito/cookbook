@@ -3298,6 +3298,7 @@ async function swipeLeft(ctx, page, locator) {
     await openFilter('Rating');
     const rows = await page.locator(`${FPAGE} .ck-choices li`).evaluateAll((ls) => ls.map((l) => { const c = l.querySelector('.ck-chef-small'); return `${l.querySelector('.item-title').textContent.trim()}${c ? ' chef' : ''}`; }));
     if (rows.join('|') !== 'Any|2+ stars chef|3+ stars chef|4+ stars chef|5 stars chef') throw new Error(`Rating offers ${rows.join(', ')}`);
+    await page.screenshot({ path: path.join(OUT, '69b2b-smart-rating-choices.png') });
     await page.locator(`${FPAGE} .navbar .right .ck-nav-primary`).tap(); await page.waitForTimeout(900);
   });
   // two filters set: All filters (the default) or Any filter; the Type page's Is / Is not

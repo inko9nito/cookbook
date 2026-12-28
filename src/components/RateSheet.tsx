@@ -21,8 +21,9 @@ type Props = {
  * Issue #38: rating a recipe on a scale of five big stars, in a small bottom sheet. Slide along them or tap one: the
  * line above (over the finger, not under it) says what the rating means as it changes, and lifting the finger saves it
  * and closes the sheet, so there's no Done. Left of the first star is no rating (the user couldn't find how to clear
- * one when it was a tap on the star it had). The chef after the stars (always on their right, as everywhere) changes his
- * face with them, blowing a kiss at five. The user picked this over a list of the ratings, and had the title, Done, a
+ * one when it was a tap on the star it had). The chef is a sticker on the sheet's top right edge, as on
+ * the recipe's photo: beside the stars, the user kept wanting to tap him. He comes with the first star and changes his
+ * face with them, blowing a kiss at five; with no rating there's no chef (the user found one confusing). The user picked this over a list of the ratings, and had the title, Done, a
  * Clear rating button and the grey bar behind the stars taken out: "too tall and too busy".
  *
  * The slide is our own (approved by the user; Framework7 has no rating): pointer events that only pick a number.
@@ -32,12 +33,15 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
   const [picked, setPicked] = useState<number | null>(null);
   // how many stars were lit before the last change: only the ones after it pop
   const [lit, setLit] = useState(rating);
+  // the chef pops in when a star is picked where there was none
+  const [chefCame, setChefCame] = useState(false);
   const [wasOpened, setWasOpened] = useState(opened);
   if (wasOpened !== opened) {
     setWasOpened(opened);
     if (opened) {
       setPicked(null);
       setLit(rating);
+      setChefCame(false);
     }
   }
   const shown = picked ?? rating;
@@ -45,6 +49,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
     if (stars === shown) return;
     setLit(Math.min(shown, stars));
     setPicked(stars);
+    setChefCame(stars > 0 && stars < 5 && (chefCame || shown === 0));
   };
 
   const finger = useRef<number | null>(null);
@@ -133,9 +138,9 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
             );
           })}
         </div>
-        {/* made anew at five, so the kiss pops in */}
-        <ChefSticker key={shown === 5 ? 'kiss' : 'chef'} rating={shown} className={`ck-star-chef${shown === 5 && lit < 5 ? ' ck-star-chef-pop' : ''}`} />
       </div>
+      {/* made anew at five, so the kiss pops in */}
+      {shown > 0 && <ChefSticker key={shown === 5 ? 'kiss' : 'chef'} rating={shown} className={`ck-star-chef${chefCame || (shown === 5 && lit < 5) ? ' ck-star-chef-pop' : ''}`} />}
     </Sheet>
   );
 }

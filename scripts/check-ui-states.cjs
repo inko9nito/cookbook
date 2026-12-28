@@ -2968,6 +2968,8 @@ async function swipeLeft(ctx, page, locator) {
   // Issue #38: a recipe is rated from its stars, in a sheet that says what each rating means; its tile shows the stars
   const RATE = '.sheet-modal.modal-in.ck-rate-sheet';
   const rateRows = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.map((l) => `${l.querySelectorAll('.ck-stars .on').length} ${l.querySelector('.item-title').firstChild.textContent.trim()}${l.querySelector('.ck-rate-check svg') ? '*' : ''}`));
+  // the rows with a background, which only the rating given has
+  const tinted = () => page.locator(`${RATE} li`).evaluateAll((ls) => ls.filter((l) => [l, l.querySelector('.item-link')].some((e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)')).map((l) => l.querySelector('.item-title').firstChild.textContent.trim()));
   const rateTile = () => page.locator(`${CUR} .ck-card`, { hasText: 'Mustard Dill' });
   const RATE_ROWS = ['5 Favorite', '4 Really good', '3 Good', '2 Just OK', '1 Not for me'];
   await step('38a-unrated', async () => {
@@ -2984,6 +2986,7 @@ async function swipeLeft(ctx, page, locator) {
     if (rows.join('|') !== RATE_ROWS.join('|')) throw new Error(`the rating sheet reads ${rows.join(' | ')}`);
     if ((await page.locator(`${RATE} .item-footer`).allTextContents()).filter((t) => t.trim()).length !== 5) throw new Error('a rating doesn’t say what it means');
     if (await page.locator(`${RATE} .toolbar .right a`).count()) throw new Error('an unrated recipe offers Clear');
+    if ((await tinted()).length) throw new Error(`unrated, ${await tinted()} looks picked`);
   });
   await step('38c-rated', async () => {
     await page.locator(`${RATE} li`, { hasText: 'Really good' }).locator('a').tap(); await page.waitForTimeout(800);
@@ -2997,6 +3000,18 @@ async function swipeLeft(ctx, page, locator) {
     await page.locator(`${CUR} .ck-rate-button`).tap(); await page.waitForTimeout(700);
     const rows = await rateRows();
     if (rows.join('|') !== RATE_ROWS.map((r) => (r === '4 Really good' ? `${r}*` : r)).join('|')) throw new Error(`rated 4, the sheet reads ${rows.join(' | ')}`);
+    if ((await tinted()).join() !== 'Really good') throw new Error(`rated 4, the tinted rows are ${(await tinted()).join(', ') || 'none'}`);
+  });
+  // a pressed row is a whole rounded shape, reaching past the text (it was a grey band cut off at the text)
+  await step('38d2-rate-row-pressed', async () => {
+    const row = page.locator(`${RATE} li`, { hasText: 'Just OK' }).locator('a');
+    const box = await row.boundingBox(), stars = await row.locator('.ck-stars').boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 150, y: box.y + 20 }] }); await page.waitForTimeout(300);
+    const look = await row.evaluate((a) => [a.classList.contains('active-state'), parseFloat(getComputedStyle(a).borderTopLeftRadius)]);
+    await page.screenshot({ path: path.join(OUT, '38d2-pressed.png') });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await cdp.detach(); await page.waitForTimeout(300);
+    if (!look[0] || look[1] < 10 || stars.x - box.x < 10) throw new Error(`a pressed row: ${look}, its stars ${stars.x - box.x}px in`);
   });
   await step('38e-rating-cleared', async () => {
     await page.locator(`${RATE} .toolbar a`, { hasText: 'Clear' }).tap(); await page.waitForTimeout(800);

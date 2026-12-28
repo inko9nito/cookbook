@@ -15,7 +15,8 @@ type Props = {
 
 /**
  * Issue #38: rating a recipe, in a bottom sheet (the user's direction, over a menu) with what each rating means. Like
- * the type sheet: a grabber, a title, Clear while it's rated; tapping a row rates it and closes the sheet.
+ * the type sheet: a grabber, a title, Clear while it's rated; tapping a row rates it and closes the sheet. Only the rating
+ * given is tinted (with its ✓): Favorite always was, which read as picked.
  */
 export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
   return (
@@ -37,7 +38,7 @@ export default function RateSheet({ opened, rating, onRate, onClosed }: Props) {
       <div className="ck-rate-sheet-body">
         <List dividers className="ck-rate-list">
           {RATINGS.map((r) => (
-            <ListItem key={r.stars} className={r.stars === 5 ? 'ck-rate-five' : ''} link noChevron sheetClose title={r.name} footer={r.means} onClick={() => r.stars !== rating && onRate(r.stars)}>
+            <ListItem key={r.stars} className={r.stars === rating ? 'ck-rate-on' : ''} link noChevron sheetClose title={r.name} footer={r.means} onClick={() => r.stars !== rating && onRate(r.stars)}>
               <span slot="media">
                 <Stars rating={r.stars} size={18} />
               </span>

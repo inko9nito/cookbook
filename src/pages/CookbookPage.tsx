@@ -155,8 +155,8 @@ export default function CookbookPage({ f7route, f7router }: Props) {
   // issue #69: a smart cookbook fills itself from its rules: no adding, sections or Organize, and no manual order
   const smart = book.smart;
   const types = settings.recipeTypes;
-  // something for Organize to order: recipes, or sections to move
-  const canOrganize = !smart && (cookbookRecipeIds(book).some((id) => byId.has(id)) || book.sections.length > 1);
+  // something for Organize to order: recipes, or sections to move, rename or delete (issue #155)
+  const canOrganize = !smart && (cookbookRecipeIds(book).some((id) => byId.has(id)) || book.sections.length > 0);
 
   const save = (c: Cookbook) => saveCookbook(c);
   // issue #184: out of the whole cookbook (it stays in Recipes), with Undo

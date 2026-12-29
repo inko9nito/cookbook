@@ -1,6 +1,6 @@
 import {
-  CakeSlice, Carrot, CircleSlash, Croissant, CupSoda, Droplets, Drumstick, Fish, Leaf, Popcorn, Salad, Soup,
-  UtensilsCrossed, type LucideIcon,
+  CakeSlice, CircleSlash, Croissant, CupSoda, Droplets, Drumstick, Fish, Leaf, Popcorn, Salad, Soup,
+  UtensilsCrossed, Wheat, type LucideIcon,
 } from 'lucide-react';
 import type { RecipeType } from '../../lib/recipe';
 
@@ -11,7 +11,8 @@ const ICONS: Record<string, LucideIcon> = {
   vegetarian: Leaf,
   soup: Soup,
   salad: Salad,
-  sides: Carrot,
+  // issue #180: grains for sides (rice, potatoes, pasta): a carrot read as vegetables only
+  sides: Wheat,
   snacks: Popcorn,
   sauces: Droplets,
   bread: Croissant,

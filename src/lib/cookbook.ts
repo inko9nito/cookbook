@@ -300,6 +300,27 @@ export const organizeRows = (c: Cookbook): OrganizeRow[] => [
   ]),
 ];
 
+/**
+ * Organize's swipe to delete a section (issue #155): its heading goes, and its recipes join Uncategorized (at the end
+ * of it), as the section's ⋯ → Delete does it, except the ones still in another section, which stay only there.
+ */
+export function withoutSectionRow(rows: OrganizeRow[], sectionId: string): OrganizeRow[] {
+  const at = rows.findIndex((r) => r.kind === 'heading' && r.sectionId === sectionId);
+  if (at < 0) return rows;
+  let end = at + 1;
+  while (end < rows.length && rows[end].kind === 'recipe') end += 1;
+  const rest = [...rows.slice(0, at), ...rows.slice(end)];
+  const placed = new Set(rest.flatMap((r) => (r.kind === 'recipe' ? [r.recipeId] : [])));
+  const moving = rows
+    .slice(at + 1, end)
+    .flatMap((r) => (r.kind === 'recipe' && !placed.has(r.recipeId) ? [{ kind: 'recipe' as const, key: `:${r.recipeId}`, recipeId: r.recipeId }] : []));
+  // Uncategorized's recipes are the ones under its heading (or above every heading, with none)
+  const head = rest.findIndex((r) => r.kind === 'heading' && r.sectionId === null);
+  let tail = head + 1;
+  while (tail < rest.length && rest[tail].kind === 'recipe') tail += 1;
+  return [...rest.slice(0, tail), ...moving, ...rest.slice(tail)];
+}
+
 /** Rows back into the cookbook: each recipe goes where the heading above it says (above every heading: Uncategorized). */
 export function fromOrganizeRows(c: Cookbook, rows: OrganizeRow[]): Cookbook {
   const places = new Map<string | null, string[]>([[null, []]]);
